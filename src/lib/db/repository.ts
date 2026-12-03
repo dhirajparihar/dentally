@@ -2,8 +2,12 @@ import { randomUUID } from "node:crypto";
 import { connection, mongo, type ClientSession } from "mongoose";
 import { connectDB } from "./connect";
 import { isClinicConfigured } from "@/lib/clinicOnboarding";
-import { findAppointmentConflict, getScheduledAppointmentEnd, isFutureAppointment, shiftAppointmentDate } from "@/lib/appointmentTime";
-import { patientSchema, provisionalPatientUpdateSchema } from "@/lib/validations/clinic";
+import { ClinicAccessError, clinicSetupRequired } from "@/lib/db/clinicOnboarding";
+import {
+  findAppointmentConflict, getAppointmentClock, getClinicAppointmentSlots, getClinicHoursForDate, getScheduledAppointmentEnd,
+  isFutureAppointment, parseAppointmentTime, shiftAppointmentDate, type AppointmentInterval,
+} from "@/lib/appointmentTime";
+import { patientSchema, provisionalPatientUpdateSchema, type ClinicDateScheduleMutation } from "@/lib/validations/clinic";
 import { getVisitNotes, visitNoteId } from "@/lib/visitNotes";
 import PatientModel from "./models/Patient";
 import AppointmentModel from "./models/Appointment";
@@ -62,10 +66,10 @@ export async function ensureDbInitialized() {
 
 const memoryBookingLocks = new Map<string, Promise<void>>();
 
-async function withClinicBookingLock<T>(
+export async function withClinicBookingLock<T>(
   email: string,
   work: (session?: ClientSession) => Promise<T>,
-  afterCommit: (result: T) => void
+  afterCommit?: (result: T) => void
 ): Promise<T> {
   const conn = await ensureDbInitialized();
   if (conn) {
@@ -83,7 +87,7 @@ async function withClinicBookingLock<T>(
       await locks.updateOne({ _id: email }, { $inc: { revision: 1 } }, { session });
       return work(session);
     });
-    afterCommit(result);
+    afterCommit?.(result);
     return result;
   }
   if (isDbConfigured()) throw new Error("Clinic database is unavailable.");
@@ -95,7 +99,7 @@ async function withClinicBookingLock<T>(
   await previous;
   try {
     const result = await work();
-    afterCommit(result);
+    afterCommit?.(result);
     return result;
   } finally {
     release();
@@ -253,6 +257,7 @@ export async function getClinicData(dentistEmail?: string): Promise<{
             slotDuration: profileDoc.slotDuration || clinicProfile.slotDuration,
             workingHoursStart: profileDoc.workingHoursStart || clinicProfile.workingHoursStart,
             workingHoursEnd: profileDoc.workingHoursEnd || clinicProfile.workingHoursEnd,
+            dateSchedules: profileDoc.dateSchedules ?? [],
             receiptFooter: profileDoc.receiptFooter || clinicProfile.receiptFooter,
             appointmentTreatments: profileDoc.appointmentTreatments ?? clinicProfile.appointmentTreatments,
             isConfigured: Boolean(isConfigured),
@@ -344,6 +349,32 @@ export async function saveClinicProfile(
   };
   mem.clinicProfile = updated;
   return updated;
+}
+
+export async function saveClinicDateSchedule(mutation: ClinicDateScheduleMutation, email: string) {
+  const date = mutation.action === "save" ? mutation.schedule.date : mutation.date;
+  const mem = getOrCreateMemoryStore(email);
+  await withClinicBookingLock(email, async (session) => {
+    const today = getAppointmentClock().date;
+    if (mutation.action === "save" && date < today) {
+      throw new AppointmentTimeError("Choose today or a future date.");
+    }
+    const filter = { dentistEmail: email, status: { $ne: "suspended" }, isActive: { $ne: false } } as const;
+    const profile = session
+      ? await ClinicProfileModel.findOne(filter).select("dateSchedules isConfigured regNo upiId").session(session).lean().exec()
+      : mem.clinicProfile;
+    if (session && !isClinicConfigured(profile ?? null)) throw new ClinicAccessError(clinicSetupRequired, 403);
+
+    const dateSchedules = (profile?.dateSchedules ?? []).filter((entry) => entry.date >= today && entry.date !== date);
+    if (mutation.action === "save") dateSchedules.push(mutation.schedule);
+    dateSchedules.sort((a, b) => a.date.localeCompare(b.date));
+    if (session) {
+      await ClinicProfileModel.updateOne(filter, { $set: { dateSchedules } }, { session, runValidators: true }).exec();
+    }
+    return dateSchedules;
+  }, (dateSchedules) => {
+    mem.clinicProfile = { ...(mem.clinicProfile ?? { ...clinicProfile, email }), dateSchedules };
+  });
 }
 
 export async function savePatient(patient: Patient, dentistEmail?: string, options?: { requireExisting?: boolean }) {
@@ -472,16 +503,46 @@ export async function saveVisitNote(
   return { appointmentId: result.visit._id, ...result.note, date: result.visit.date };
 }
 
+export async function readScheduledAppointmentIntervals(
+  date: string,
+  email: string,
+  session?: ClientSession
+): Promise<AppointmentInterval[]> {
+  const dates = [shiftAppointmentDate(date, -1), date, shiftAppointmentDate(date, 1)];
+  if (!session && !isDbConfigured()) {
+    return getOrCreateMemoryStore(email).appointments.filter((visit) => dates.includes(visit.date) && visit.status === "scheduled");
+  }
+  const query = AppointmentModel.find({ dentistEmail: email, date: { $in: dates }, status: "scheduled" })
+    .select("_id date time durationMinutes status");
+  if (session) query.session(session);
+  return query.lean<AppointmentInterval[]>().exec();
+}
+
 async function requireAvailableSlot(
-  appointment: Pick<Appointment, "_id" | "date" | "time" | "durationMinutes">,
+  { _id, date, time, durationMinutes }: Pick<Appointment, "_id" | "date" | "time" | "durationMinutes">,
   email: string,
   session?: ClientSession
 ) {
-  const { _id, date, time, durationMinutes } = appointment;
-  const dates = [shiftAppointmentDate(date, -1), date, shiftAppointmentDate(date, 1)];
-  const appointments = session
-    ? await AppointmentModel.find({ dentistEmail: email, date: { $in: dates }, status: "scheduled" }).session(session).lean().exec() as Appointment[]
-    : getOrCreateMemoryStore(email).appointments.filter((visit) => dates.includes(visit.date) && visit.status === "scheduled");
+  const profile = session
+    ? await ClinicProfileModel.findOne({ dentistEmail: email })
+      .select("workingHoursStart workingHoursEnd slotDuration dateSchedules").session(session).lean().exec()
+    : getOrCreateMemoryStore(email).clinicProfile;
+  const clinic = {
+    workingHoursStart: profile?.workingHoursStart || clinicProfile.workingHoursStart,
+    workingHoursEnd: profile?.workingHoursEnd || clinicProfile.workingHoursEnd,
+    slotDuration: profile?.slotDuration || clinicProfile.slotDuration,
+    dateSchedules: profile?.dateSchedules,
+  };
+  if (!getClinicHoursForDate(clinic, date)) {
+    throw new AppointmentTimeError("The clinic is closed on this date. Choose another date.");
+  }
+  if (clinic.dateSchedules?.some((entry) => entry.date === date)) {
+    const start = parseAppointmentTime(time);
+    if (!getClinicAppointmentSlots(clinic, date, durationMinutes || 30).some((slot) => parseAppointmentTime(slot) === start)) {
+      throw new AppointmentTimeError("Choose an available start time that fits this date's booking schedule.");
+    }
+  }
+  const appointments = await readScheduledAppointmentIntervals(date, email, session);
   const conflict = findAppointmentConflict(appointments, date, time, durationMinutes || 30, _id);
   if (conflict) throw new AppointmentTimeError(`Time slot conflicts with an existing appointment at ${conflict.time} on ${conflict.date}.`);
 }
@@ -550,18 +611,35 @@ export async function saveAppointment(appointment: Appointment, dentistEmail?: s
   return getOrCreateMemoryStore(email).appointments;
 }
 
+type BookingPatientCandidate = Pick<Patient, "_id" | "name" | "phone" | "age" | "gender">;
+
+export async function readBookingPatientCandidates(email: string, session?: ClientSession): Promise<BookingPatientCandidate[]> {
+  if (!session && !isDbConfigured()) return getOrCreateMemoryStore(email).patients;
+  const query = PatientModel.find({ dentistEmail: email }).select("_id name phone age gender");
+  if (session) query.session(session);
+  return query.lean<BookingPatientCandidate[]>().exec();
+}
+
 export async function bookAppointmentForPatient(
   appointment: Omit<Appointment, "patientId" | "patientName" | "patientPhone">,
   dentistEmail: string,
-  resolvePatient: (patients: readonly Patient[]) => { patient: Patient; isNew: boolean }
+  resolvePatient: (patients: readonly BookingPatientCandidate[]) =>
+    { patient: Patient; isNew: true } | { patient: BookingPatientCandidate; isNew: false },
+  options?: { validate: (previous: Appointment | null, session?: ClientSession) => Promise<void> }
 ) {
   const email = dentistEmail.toLowerCase().trim();
   if (!email) throw new Error("Missing dentist email for appointment record");
   const mem = getOrCreateMemoryStore(email);
   const result = await withClinicBookingLock(email, async (session) => {
-    const patients = session
-      ? await PatientModel.find({ dentistEmail: email }).session(session).lean().exec() as Patient[]
-      : mem.patients;
+    if (options) {
+      // Validate the current booking policy before replaying a committed request.
+      const previous = session
+        ? await AppointmentModel.findOne({ _id: appointment._id, dentistEmail: email }).session(session).lean<Appointment>().exec()
+        : mem.appointments.find((visit) => visit._id === appointment._id) ?? null;
+      await options.validate(previous, session);
+      if (previous) return { saved: previous };
+    }
+    const patients = await readBookingPatientCandidates(email, session);
     const { patient, isNew } = resolvePatient(patients);
     let bookablePatient = isNew
       ? { ...patient, dentistEmail: email }

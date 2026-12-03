@@ -1,5 +1,7 @@
 import mongoose, { Schema, Document } from "mongoose";
 import { defaultAppointmentTreatments, type AppointmentTreatment } from "@/lib/appointmentTreatments";
+import type { ClinicBookingHours, ClinicDateSchedule } from "@/lib/appointmentTime";
+import type { OnlineBookingSettings } from "@/lib/onlineBooking";
 
 export interface IClinicProfile extends Document {
   dentistEmail: string;
@@ -14,8 +16,11 @@ export interface IClinicProfile extends Document {
   slotDuration: number;
   workingHoursStart: string;
   workingHoursEnd: string;
+  dateSchedules?: ClinicDateSchedule[];
   receiptFooter: string;
   appointmentTreatments?: AppointmentTreatment[];
+  onlineBooking?: OnlineBookingSettings;
+  onlineBookingRate?: { window: number; count: number };
   isConfigured?: boolean;
   status: "active" | "suspended";
   isActive: boolean;
@@ -38,6 +43,35 @@ const AppointmentTreatmentSchema = new Schema<AppointmentTreatment>(
   { _id: false }
 );
 
+const OnlineBookingSchema = new Schema<OnlineBookingSettings>(
+  {
+    code: { type: String, required: true, match: /^[a-f0-9]{32}$/ },
+    enabled: { type: Boolean, required: true },
+    visitType: { type: String, required: true, trim: true, maxlength: 100 },
+    durationMinutes: { type: Number, required: true, min: 5, max: 480 },
+    closedDates: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
+const ClinicBookingHoursSchema = new Schema<ClinicBookingHours>(
+  {
+    workingHoursStart: { type: String, required: true },
+    workingHoursEnd: { type: String, required: true },
+    slotDuration: { type: Number, required: true, min: 5, max: 120 },
+  },
+  { _id: false }
+);
+
+const ClinicDateScheduleSchema = new Schema<ClinicDateSchedule>(
+  {
+    date: { type: String, required: true },
+    status: { type: String, required: true, enum: ["closed", "open"] },
+    hours: { type: ClinicBookingHoursSchema },
+  },
+  { _id: false }
+);
+
 const ClinicProfileSchema = new Schema<IClinicProfile>(
   {
     dentistEmail: { type: String, required: true, unique: true, index: true },
@@ -52,9 +86,15 @@ const ClinicProfileSchema = new Schema<IClinicProfile>(
     slotDuration: { type: Number, default: 30 },
     workingHoursStart: { type: String, default: "09:30 AM" },
     workingHoursEnd: { type: String, default: "08:00 PM" },
+    dateSchedules: { type: [ClinicDateScheduleSchema], default: undefined },
     appointmentTreatments: {
       type: [AppointmentTreatmentSchema],
       default: () => defaultAppointmentTreatments.map((treatment) => ({ ...treatment })),
+    },
+    onlineBooking: { type: OnlineBookingSchema },
+    onlineBookingRate: {
+      type: new Schema({ window: Number, count: Number }, { _id: false }),
+      select: false,
     },
     receiptFooter: {
       type: String,
@@ -73,6 +113,8 @@ const ClinicProfileSchema = new Schema<IClinicProfile>(
   { timestamps: true }
 );
 
+ClinicProfileSchema.index({ "onlineBooking.code": 1 }, { unique: true, sparse: true });
+
 export const ClinicProfileModel =
-  mongoose.models.ClinicProfile ||
+  (mongoose.models.ClinicProfile as mongoose.Model<IClinicProfile> | undefined) ??
   mongoose.model<IClinicProfile>("ClinicProfile", ClinicProfileSchema);
