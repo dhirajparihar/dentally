@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { isSuperAdminUser } from "@/lib/adminAuth";
 import {
   getPlatformAdminOverview,
   toggleClinicStatus,
@@ -13,17 +14,6 @@ import { ClinicProfileModel } from "@/lib/db/models/ClinicProfile";
 import { connectDB } from "@/lib/db/connect";
 
 export const dynamic = "force-dynamic";
-
-function isSuperAdminUser(session: any): boolean {
-  if (!session?.user?.email) return false;
-  const userEmail = session.user.email.toLowerCase().trim();
-  const adminEmails = (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  return adminEmails.includes(userEmail) || session.user.role === "superadmin" || Boolean(session.user.isSuperAdmin);
-}
 
 export async function GET() {
   try {

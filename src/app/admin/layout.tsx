@@ -128,7 +128,7 @@ export default function AdminLayout({
           <Link
             href="/admin"
             onClick={closeMenu}
-            aria-current="page"
+            aria-current={pathname === "/admin" ? "page" : undefined}
             className="flex items-center justify-between px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold bg-[#EDF7FA] text-[#00738E] transition-all"
           >
             <div className="flex items-center gap-3">

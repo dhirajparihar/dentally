@@ -1,13 +1,15 @@
 "use client";
 
 import { WorkspaceDialog } from "@/components/dashboard/WorkspaceDialog";
+import {
+  ClinicActionDialog,
+  type AdminClinicAction,
+} from "@/components/admin/ClinicActionDialog";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Building2,
   Users,
-  Calendar,
-  IndianRupee,
   RefreshCw,
   Search,
   Plus,
@@ -20,27 +22,15 @@ import {
   Mail,
   AlertCircle,
   X,
-  Stethoscope,
-  ArrowRight,
   ShieldCheck,
-  TrendingUp,
   Cpu,
   Key,
-  Layers,
-  Activity,
   Zap,
-  Check,
   AlertTriangle,
   MoreVertical,
+  Eye,
 } from "lucide-react";
 import { AdminClinicSummary, PlatformStats } from "@/lib/db/adminRepository";
-
-const money = (val: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(val);
 
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<"clinics" | "gateway" | "system">("clinics");
@@ -58,11 +48,10 @@ export default function AdminDashboardPage() {
   // Row Actions Dropdown & Confirmation Modal
   const [openMenuEmail, setOpenMenuEmail] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
-    action: "suspend" | "reactivate" | "revoke" | "seed" | "delete";
+    action: AdminClinicAction;
     clinic: AdminClinicSummary;
   } | null>(null);
   const [isExecutingConfirm, setIsExecutingConfirm] = useState(false);
-  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
 
   // Add Clinic Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -169,14 +158,6 @@ export default function AdminDashboardPage() {
         setClinics(data.clinics);
         setFeedbackMessage(`Sample clinical data loaded for "${clinic.clinicName}".`);
       } else if (action === "delete") {
-        const isDeleteConfirmed =
-          deleteConfirmInput.trim().toUpperCase() === "DELETE" ||
-          deleteConfirmInput.trim() === clinic.dentistEmail;
-
-        if (!isDeleteConfirmed) {
-          throw new Error("Confirmation mismatch. Please type DELETE to confirm.");
-        }
-
         const res = await fetch("/api/admin", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -195,7 +176,6 @@ export default function AdminDashboardPage() {
 
       setTimeout(() => setFeedbackMessage(null), 3500);
       setConfirmModal(null);
-      setDeleteConfirmInput("");
     } catch (err: any) {
       setFeedbackMessage(err?.message || "Action failed");
       setTimeout(() => setFeedbackMessage(null), 4000);
@@ -519,9 +499,12 @@ export default function AdminDashboardPage() {
                                 {clinic.dentistName.slice(0, 2).toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-[#111C3A] text-sm">
+                                <Link
+                                  href={`/admin/clinics/${encodeURIComponent(clinic.id)}`}
+                                  className="font-bold text-[#111C3A] hover:text-[#0089A8] hover:underline text-sm inline-block"
+                                >
                                   {clinic.clinicName}
-                                </div>
+                                </Link>
                                 <div className="text-[#64748B] text-[11px]">
                                   Dr. {clinic.dentistName}
                                 </div>
@@ -618,111 +601,131 @@ export default function AdminDashboardPage() {
                           {/* Gateway Actions */}
                           <td role="cell" className="py-4 px-4 sm:px-6 text-right">
                             <span className="responsive-table-label" aria-hidden="true">Gateway actions</span>
-                            <div className="relative inline-block max-w-full text-left" onClick={(e) => e.stopPropagation()} onKeyDown={(event) => {
-                              if (event.key !== "Escape" || openMenuEmail !== clinic.dentistEmail) return;
-                              setOpenMenuEmail(null);
-                              event.currentTarget.querySelector("button")?.focus();
-                            }}>
-                              <button
-                                type="button"
-                                disabled={isActing}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuEmail(openMenuEmail === clinic.dentistEmail ? null : clinic.dentistEmail);
-                                }}
-                                className={`p-2 rounded-xl border transition-colors ${
-                                  openMenuEmail === clinic.dentistEmail
-                                    ? "bg-[#EDF7FA] border-[#0089A8] text-[#0089A8]"
-                                    : "border-[#E4E9F0] text-[#64748B] hover:text-[#111C3A] hover:bg-[#FAFBFC] hover:border-[#CCD5E2]"
-                                }`}
-                                title="Tenant Actions"
-                                aria-label={`Actions for ${clinic.clinicName}`}
-                                aria-expanded={openMenuEmail === clinic.dentistEmail}
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <Link
+                                href={`/admin/clinics/${encodeURIComponent(clinic.id)}`}
+                                className="view-pill !py-1.5 !px-3 !text-xs"
+                                aria-label={`View ${clinic.clinicName}`}
                               >
-                                {isActing ? (
-                                  <RefreshCw className="w-4 h-4 animate-spin text-[#0089A8]" />
-                                ) : (
-                                  <MoreVertical className="w-4 h-4" />
-                                )}
-                              </button>
-
-                              {openMenuEmail === clinic.dentistEmail && (
-                                <div
-                                  className="directory-action-panel mt-1.5 rounded-2xl bg-white border border-[#E4E9F0] shadow-xl py-1.5 animate-in fade-in zoom-in-95"
-                                  onClick={(e) => e.stopPropagation()}
+                                <Eye className="w-3.5 h-3.5 shrink-0" />
+                                <span>View</span>
+                              </Link>
+                              <div className="relative inline-block max-w-full text-left" onClick={(e) => e.stopPropagation()} onKeyDown={(event) => {
+                                if (event.key !== "Escape" || openMenuEmail !== clinic.dentistEmail) return;
+                                setOpenMenuEmail(null);
+                                event.currentTarget.querySelector("button")?.focus();
+                              }}>
+                                <button
+                                  type="button"
+                                  disabled={isActing}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenMenuEmail(openMenuEmail === clinic.dentistEmail ? null : clinic.dentistEmail);
+                                  }}
+                                  className={`p-2 rounded-xl border transition-colors ${
+                                    openMenuEmail === clinic.dentistEmail
+                                      ? "bg-[#EDF7FA] border-[#0089A8] text-[#0089A8]"
+                                      : "border-[#E4E9F0] text-[#64748B] hover:text-[#111C3A] hover:bg-[#FAFBFC] hover:border-[#CCD5E2]"
+                                  }`}
+                                  title="Tenant Actions"
+                                  aria-label={`Actions for ${clinic.clinicName}`}
+                                  aria-expanded={openMenuEmail === clinic.dentistEmail}
                                 >
-                                  {/* Suspend / Reactivate Kill Switch */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuEmail(null);
-                                      setConfirmModal({
-                                        action: clinic.status === "active" ? "suspend" : "reactivate",
-                                        clinic,
-                                      });
-                                    }}
-                                    className={`w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium transition-colors ${
-                                      clinic.status === "active"
-                                        ? "text-rose-700 hover:bg-rose-50"
-                                        : "text-emerald-700 hover:bg-emerald-50"
-                                    }`}
-                                  >
-                                    <Power className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{clinic.status === "active" ? "Suspend (Kill Switch)" : "Reactivate Tenant"}</span>
-                                  </button>
+                                  {isActing ? (
+                                    <RefreshCw className="w-4 h-4 animate-spin text-[#0089A8]" />
+                                  ) : (
+                                    <MoreVertical className="w-4 h-4" />
+                                  )}
+                                </button>
 
-                                  {/* Revoke MCP Key */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuEmail(null);
-                                      setConfirmModal({
-                                        action: "revoke",
-                                        clinic,
-                                      });
-                                    }}
-                                    className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-amber-700 hover:bg-amber-50 transition-colors"
+                                {openMenuEmail === clinic.dentistEmail && (
+                                  <div
+                                    className="directory-action-panel mt-1.5 rounded-2xl bg-white border border-[#E4E9F0] shadow-xl py-1.5 animate-in fade-in zoom-in-95"
+                                    onClick={(e) => e.stopPropagation()}
                                   >
-                                    <Key className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Revoke MCP Key</span>
-                                  </button>
+                                    <Link
+                                      href={`/admin/clinics/${encodeURIComponent(clinic.id)}`}
+                                      onClick={() => setOpenMenuEmail(null)}
+                                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-[#111C3A] hover:bg-[#EDF7FA] hover:text-[#0089A8] transition-colors"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 shrink-0 text-[#0089A8]" />
+                                      <span>View Clinic Details</span>
+                                    </Link>
 
-                                  {/* Pre-seed Demo Data */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuEmail(null);
-                                      setConfirmModal({
-                                        action: "seed",
-                                        clinic,
-                                      });
-                                    }}
-                                    className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-[#0089A8] hover:bg-[#EDF7FA] transition-colors"
-                                  >
-                                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Pre-seed Demo Data</span>
-                                  </button>
+                                    <div className="h-px bg-[#E4E9F0] my-1" />
 
-                                  <div className="h-px bg-[#E4E9F0] my-1" />
+                                    {/* Suspend / Reactivate Kill Switch */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuEmail(null);
+                                        setConfirmModal({
+                                          action: clinic.status === "active" ? "suspend" : "reactivate",
+                                          clinic,
+                                        });
+                                      }}
+                                      className={`w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium transition-colors ${
+                                        clinic.status === "active"
+                                          ? "text-rose-700 hover:bg-rose-50"
+                                          : "text-emerald-700 hover:bg-emerald-50"
+                                      }`}
+                                    >
+                                      <Power className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{clinic.status === "active" ? "Suspend (Kill Switch)" : "Reactivate Tenant"}</span>
+                                    </button>
 
-                                  {/* Delete Clinic */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuEmail(null);
-                                      setDeleteConfirmInput("");
-                                      setConfirmModal({
-                                        action: "delete",
-                                        clinic,
-                                      });
-                                    }}
-                                    className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Delete Tenant</span>
-                                  </button>
-                                </div>
-                              )}
+                                    {/* Revoke MCP Key */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuEmail(null);
+                                        setConfirmModal({
+                                          action: "revoke",
+                                          clinic,
+                                        });
+                                      }}
+                                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-amber-700 hover:bg-amber-50 transition-colors"
+                                    >
+                                      <Key className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Revoke MCP Key</span>
+                                    </button>
+
+                                    {/* Pre-seed Demo Data */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuEmail(null);
+                                        setConfirmModal({
+                                          action: "seed",
+                                          clinic,
+                                        });
+                                      }}
+                                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-[#0089A8] hover:bg-[#EDF7FA] transition-colors"
+                                    >
+                                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Pre-seed Demo Data</span>
+                                    </button>
+
+                                    <div className="h-px bg-[#E4E9F0] my-1" />
+
+                                    {/* Delete Clinic */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuEmail(null);
+                                        setConfirmModal({
+                                          action: "delete",
+                                          clinic,
+                                        });
+                                      }}
+                                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Delete Tenant</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -1008,187 +1011,14 @@ export default function AdminDashboardPage() {
 
       {/* ================= MODAL: ACTION CONFIRMATION ================= */}
       {confirmModal && (
-        <WorkspaceDialog label="Confirm tenant action" onDismiss={() => { if (!isExecutingConfirm) setConfirmModal(null); }} dismissOnBackdrop>
-          <div
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E4E9F0] space-y-5 animate-in fade-in zoom-in-95 my-auto text-[#111C3A]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-start gap-3.5">
-              <div
-                className={`p-3 rounded-2xl shrink-0 ${
-                  confirmModal.action === "suspend"
-                    ? "bg-rose-100 text-rose-700"
-                    : confirmModal.action === "reactivate"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : confirmModal.action === "revoke"
-                    ? "bg-amber-100 text-amber-700"
-                    : confirmModal.action === "seed"
-                    ? "bg-[#EDF7FA] text-[#0089A8]"
-                    : "bg-rose-100 text-rose-700"
-                }`}
-              >
-                {confirmModal.action === "suspend" && <Power className="w-5 h-5" />}
-                {confirmModal.action === "reactivate" && <CheckCircle2 className="w-5 h-5" />}
-                {confirmModal.action === "revoke" && <Key className="w-5 h-5" />}
-                {confirmModal.action === "seed" && <Sparkles className="w-5 h-5" />}
-                {confirmModal.action === "delete" && <Trash2 className="w-5 h-5" />}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-base text-[#111C3A]">
-                  {confirmModal.action === "suspend" && "Engage AI Kill Switch?"}
-                  {confirmModal.action === "reactivate" && "Reactivate Clinic Tenant?"}
-                  {confirmModal.action === "revoke" && "Revoke MCP Bearer Token?"}
-                  {confirmModal.action === "seed" && "Pre-seed Realistic Demo Data?"}
-                  {confirmModal.action === "delete" && "Permanently Purge Tenant?"}
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5 font-mono truncate">
-                  {confirmModal.clinic.clinicName} &bull; {confirmModal.clinic.dentistEmail}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={isExecutingConfirm}
-                onClick={() => setConfirmModal(null)}
-                className="text-[#8291A7] hover:text-[#111C3A] p-1 rounded-lg transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Context & Explanation */}
-            <div className="text-xs text-[#52627A] space-y-3 leading-relaxed">
-              {confirmModal.action === "suspend" && (
-                <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/60 text-rose-900 space-y-1.5">
-                  <div className="font-semibold flex items-center gap-1.5 text-rose-900">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-700 shrink-0" />
-                    Immediate Kill Switch Impact:
-                  </div>
-                  <ul className="list-disc list-inside space-y-1 text-[11px] text-rose-800">
-                    <li>Incoming tool calls from their connected ChatGPT will be rejected (403 Forbidden).</li>
-                    <li>The doctor will be immediately blocked from logging into the clinic dashboard.</li>
-                  </ul>
-                </div>
-              )}
-
-              {confirmModal.action === "reactivate" && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/60 text-emerald-900 space-y-1.5">
-                  <div className="font-semibold flex items-center gap-1.5 text-emerald-900">
-                    <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    Restoration Details:
-                  </div>
-                  <p className="text-[11px] text-emerald-800">
-                    The doctor will regain full access to their dashboard, and incoming ChatGPT MCP calls with a valid bearer token will be accepted again.
-                  </p>
-                </div>
-              )}
-
-              {confirmModal.action === "revoke" && (
-                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/60 text-amber-900 space-y-1.5">
-                  <div className="font-semibold flex items-center gap-1.5 text-amber-900">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    Token Invalidation Impact:
-                  </div>
-                  <p className="text-[11px] text-amber-800">
-                    Their currently configured ChatGPT custom GPT will lose authorization immediately. The doctor must visit their dashboard to generate and copy a fresh key into ChatGPT.
-                  </p>
-                </div>
-              )}
-
-              {confirmModal.action === "seed" && (
-                <div className="p-3.5 rounded-2xl bg-[#EDF7FA] border border-[#CDEBF2] text-[#005B70] space-y-1.5">
-                  <div className="font-semibold flex items-center gap-1.5 text-[#0089A8]">
-                    <Sparkles className="w-3.5 h-3.5 text-[#0089A8] shrink-0" />
-                    Sample Data Population:
-                  </div>
-                  <p className="text-[11px] text-[#005B70]">
-                    Populates realistic patients, appointments, and billing fee records for Dr. {confirmModal.clinic.dentistName}. Existing records are preserved.
-                  </p>
-                </div>
-              )}
-
-              {confirmModal.action === "delete" && (
-                <div className="space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/60 text-rose-900 space-y-1.5">
-                    <div className="font-semibold flex items-center gap-1.5 text-rose-900">
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-700 shrink-0" />
-                      Irreversible Tenant Deletion:
-                    </div>
-                    <p className="text-[11px] text-rose-800">
-                      This permanently purges all records for this clinic ({confirmModal.clinic.patientCount} patients, {confirmModal.clinic.appointmentCount} visits), clinic profile settings, and MCP keys.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="admin-type" className="block text-xs font-semibold text-[#111C3A] mb-1">
-                      Type <span className="font-mono text-rose-700 font-bold">DELETE</span> to confirm:
-                    </label>
-                    <input id="admin-type"
-                      type="text"
-                      autoFocus
-                      value={deleteConfirmInput}
-                      onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                      placeholder="Type DELETE"
-                      className="w-full p-2.5 rounded-xl border border-[#E4E9F0] bg-[#FAFBFC] outline-none focus:border-rose-600 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E4E9F0]">
-              <button
-                type="button"
-                disabled={isExecutingConfirm}
-                onClick={() => {
-                  setConfirmModal(null);
-                  setDeleteConfirmInput("");
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#64748B] hover:bg-[#FAFBFC] transition-colors"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                disabled={
-                  isExecutingConfirm ||
-                  (confirmModal.action === "delete" &&
-                    deleteConfirmInput.trim().toUpperCase() !== "DELETE" &&
-                    deleteConfirmInput.trim() !== confirmModal.clinic.dentistEmail)
-                }
-                onClick={handleExecuteConfirmedAction}
-                className={`px-5 py-2 rounded-xl text-xs font-semibold text-white shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${
-                  confirmModal.action === "suspend" || confirmModal.action === "delete"
-                    ? "bg-rose-600 hover:bg-rose-700"
-                    : confirmModal.action === "reactivate"
-                    ? "bg-emerald-600 hover:bg-emerald-700"
-                    : confirmModal.action === "revoke"
-                    ? "bg-amber-600 hover:bg-amber-700"
-                    : "bg-[#0089A8] hover:bg-[#00738E]"
-                }`}
-              >
-                {isExecutingConfirm ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Executing...</span>
-                  </>
-                ) : (
-                  <>
-                    {confirmModal.action === "suspend" && "Confirm Kill Switch"}
-                    {confirmModal.action === "reactivate" && "Confirm Reactivation"}
-                    {confirmModal.action === "revoke" && "Confirm Invalidation"}
-                    {confirmModal.action === "seed" && "Load Demo Records"}
-                    {confirmModal.action === "delete" && "Permanently Purge"}
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </WorkspaceDialog>
+        <ClinicActionDialog
+          key={`${confirmModal.action}:${confirmModal.clinic.dentistEmail}`}
+          action={confirmModal.action}
+          clinic={confirmModal.clinic}
+          isExecuting={isExecutingConfirm}
+          onConfirm={handleExecuteConfirmedAction}
+          onClose={() => setConfirmModal(null)}
+        />
       )}
     </div>
   );

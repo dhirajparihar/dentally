@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { connectDB } from "./connect";
 import { ClinicProfileModel } from "./models/ClinicProfile";
 import PatientModel from "./models/Patient";
@@ -6,8 +7,11 @@ import PaymentModel from "./models/Payment";
 import FeeModel from "./models/Fee";
 import McpLogModel from "./models/McpLog";
 import { seedSampleDataForDoctor } from "./repository";
+import { isClinicConfigured } from "@/lib/clinicOnboarding";
+import { getAppointmentTreatments, type AppointmentTreatment } from "@/lib/appointmentTreatments";
 
 export interface AdminClinicSummary {
+  id: string;
   dentistEmail: string;
   clinicName: string;
   dentistName: string;
@@ -28,6 +32,83 @@ export interface AdminClinicSummary {
   completedAppointments: number;
   totalCollected: number;
   totalBilled: number;
+}
+
+export interface AdminClinicDetail {
+  clinic: AdminClinicSummary & {
+    qualification: string;
+    regNo: string;
+    slotDuration: number;
+    workingHoursStart: string;
+    workingHoursEnd: string;
+    receiptFooter: string;
+    isConfigured: boolean;
+    appointmentTreatments: AppointmentTreatment[];
+    mcpTokenRevokedAt: string | null;
+    updatedAt: string | null;
+  };
+  metrics: {
+    provisionalPatients: number;
+    completePatients: number;
+    appointmentsByStatus: {
+      scheduled: number;
+      completed: number;
+      cancelled: number;
+      missed: number;
+    };
+    outstandingBalance: number;
+    totalRefunds: number;
+    paymentsByMethod: {
+      UPI: number;
+      Cash: number;
+      Card: number;
+    };
+    mcpCallsToday: number;
+    mcpCallsTotal: number;
+    mcpSuccessRate: number;
+    mcpAvgLatencyMs: number;
+    mcpErrorCount: number;
+  };
+  recentPatients: Array<{
+    _id: string;
+    name: string;
+    phone: string;
+    age?: number;
+    gender?: string;
+    registrationStatus: "provisional" | "complete";
+    registeredDate: string;
+    lastVisit: string | null;
+  }>;
+  recentAppointments: Array<{
+    _id: string;
+    patientId: string;
+    patientName: string;
+    patientPhone: string;
+    date: string;
+    time: string;
+    durationMinutes: number;
+    procedure: string;
+    status: "scheduled" | "completed" | "cancelled" | "missed";
+  }>;
+  recentPayments: Array<{
+    _id: string;
+    patientName: string;
+    date: string;
+    time: string;
+    amount: number;
+    paymentMethod: "UPI" | "Cash" | "Card";
+    receiptNo: string;
+    isRefund: boolean;
+  }>;
+  recentMcpLogs: Array<{
+    _id: string;
+    toolName: string;
+    status: "success" | "error";
+    latencyMs: number;
+    error: string;
+    timestamp: string;
+  }>;
+  topMcpTools: Array<{ name: string; count: number; percentage: number }>;
 }
 
 export interface PlatformStats {
@@ -53,6 +134,54 @@ export interface PlatformStats {
     error: string;
     timestamp: string;
   }>;
+}
+
+function mapProfileToClinicSummary(
+  p: any,
+  counts: {
+    patientCount: number;
+    appointmentCount: number;
+    completedAppointments: number;
+    totalCollected: number;
+    totalBilled: number;
+  }
+): AdminClinicSummary {
+  const isSuspended = p.status === "suspended" || p.isActive === false;
+  const status: "active" | "suspended" = isSuspended ? "suspended" : "active";
+  const hasMcpActivity = Boolean(p.mcpLastCalledAt || p.mcpCallCount > 0);
+  const mcpStatus: "live" | "token_generated" | "not_configured" = hasMcpActivity
+    ? "live"
+    : p.mcpTokenRevoked
+    ? "not_configured"
+    : "token_generated";
+
+  return {
+    id: String(p._id ?? p.dentistEmail),
+    dentistEmail: p.dentistEmail,
+    clinicName: p.name || "Dentally Clinic",
+    dentistName: p.dentistName || "Doctor",
+    phone: p.phone || "",
+    address: p.address || "",
+    upiId: p.upiId || "",
+    status,
+    isActive: !isSuspended,
+    tier: (p.tier as "trial" | "pro") || "pro",
+    mcpStatus,
+    mcpLastCalledAt: p.mcpLastCalledAt ? new Date(p.mcpLastCalledAt).toISOString() : null,
+    mcpCallCount: p.mcpCallCount || 0,
+    mcpTokenRevoked: Boolean(p.mcpTokenRevoked),
+    createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
+    lastActiveAt: p.lastActiveAt
+      ? new Date(p.lastActiveAt).toISOString()
+      : p.updatedAt
+      ? new Date(p.updatedAt).toISOString()
+      : null,
+    patientCount: counts.patientCount,
+    appointmentCount: counts.appointmentCount,
+    completedAppointments: counts.completedAppointments,
+    totalCollected: counts.totalCollected,
+    totalBilled: counts.totalBilled,
+  };
 }
 
 export async function getPlatformAdminOverview(): Promise<{
@@ -203,10 +332,15 @@ export async function getPlatformAdminOverview(): Promise<{
     const collected = payMap.get(emailKey) || 0;
     const billed = feeMap.get(emailKey) || 0;
 
-    const isSuspended = p.status === "suspended" || p.isActive === false;
-    const status: "active" | "suspended" = isSuspended ? "suspended" : "active";
+    const summary = mapProfileToClinicSummary(p, {
+      patientCount,
+      appointmentCount: aptInfo.count,
+      completedAppointments: aptInfo.completed,
+      totalCollected: collected,
+      totalBilled: billed,
+    });
 
-    if (isSuspended) {
+    if (summary.status === "suspended") {
       suspendedClinics++;
     } else {
       activeClinics++;
@@ -216,16 +350,9 @@ export async function getPlatformAdminOverview(): Promise<{
       newClinicsLast30Days++;
     }
 
-    const hasMcpActivity = Boolean(p.mcpLastCalledAt || p.mcpCallCount > 0);
-    if (hasMcpActivity) {
+    if (summary.mcpStatus === "live") {
       activeMcpClinicsCount++;
     }
-
-    const mcpStatus: "live" | "token_generated" | "not_configured" = hasMcpActivity
-      ? "live"
-      : p.mcpTokenRevoked
-      ? "not_configured"
-      : "token_generated";
 
     totalPatients += patientCount;
     totalAppointments += aptInfo.count;
@@ -233,32 +360,7 @@ export async function getPlatformAdminOverview(): Promise<{
     totalCollected += collected;
     totalBilled += billed;
 
-    return {
-      dentistEmail: p.dentistEmail,
-      clinicName: p.name || "Dentally Clinic",
-      dentistName: p.dentistName || "Doctor",
-      phone: p.phone || "",
-      address: p.address || "",
-      upiId: p.upiId || "",
-      status,
-      isActive: !isSuspended,
-      tier: (p.tier as "trial" | "pro") || "pro",
-      mcpStatus,
-      mcpLastCalledAt: p.mcpLastCalledAt ? new Date(p.mcpLastCalledAt).toISOString() : null,
-      mcpCallCount: p.mcpCallCount || 0,
-      mcpTokenRevoked: Boolean(p.mcpTokenRevoked),
-      createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
-      lastActiveAt: p.lastActiveAt
-        ? new Date(p.lastActiveAt).toISOString()
-        : p.updatedAt
-        ? new Date(p.updatedAt).toISOString()
-        : null,
-      patientCount,
-      appointmentCount: aptInfo.count,
-      completedAppointments: aptInfo.completed,
-      totalCollected: collected,
-      totalBilled: billed,
-    };
+    return summary;
   });
 
   const stats: PlatformStats = {
@@ -281,6 +383,238 @@ export async function getPlatformAdminOverview(): Promise<{
   };
 
   return { stats, clinics };
+}
+
+export async function getAdminClinicDetail(
+  clinicIdentifier: string
+): Promise<AdminClinicDetail | null> {
+  await connectDB();
+
+  const decoded = decodeURIComponent(clinicIdentifier || "").trim();
+  if (!decoded) return null;
+
+  const profileQuery = decoded.includes("@")
+    ? { dentistEmail: decoded.toLowerCase() }
+    : mongoose.isValidObjectId(decoded)
+    ? { _id: decoded }
+    : { dentistEmail: decoded.toLowerCase() };
+
+  const profile: any = await ClinicProfileModel.findOne(profileQuery).lean();
+  if (!profile) return null;
+
+  const email = (profile.dentistEmail || "").toLowerCase().trim();
+  const filter = { dentistEmail: email };
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const [
+    patientCount,
+    provisionalPatients,
+    aptStatusAgg,
+    feeAgg,
+    paymentAgg,
+    mcpCallsToday,
+    mcpStatsAgg,
+    topToolsAgg,
+    recentPatientsRaw,
+    recentAppointmentsRaw,
+    recentPaymentsRaw,
+    recentMcpLogsRaw,
+  ] = await Promise.all([
+    PatientModel.countDocuments(filter),
+    PatientModel.countDocuments({ ...filter, registrationStatus: "provisional" }),
+    AppointmentModel.aggregate<{ _id: string; count: number }>([
+      { $match: filter },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    FeeModel.aggregate<{ _id: null; totalBilled: number }>([
+      { $match: filter },
+      { $group: { _id: null, totalBilled: { $sum: "$netAmount" } } },
+    ]),
+    PaymentModel.aggregate<{ _id: { method: string; isRefund: boolean }; total: number }>([
+      { $match: filter },
+      {
+        $group: {
+          _id: {
+            method: "$paymentMethod",
+            isRefund: { $ifNull: ["$isRefund", false] },
+          },
+          total: { $sum: "$amount" },
+        },
+      },
+    ]),
+    McpLogModel.countDocuments({ ...filter, timestamp: { $gte: todayStart } }),
+    McpLogModel.aggregate<{ _id: string; count: number; avgLatency: number }>([
+      { $match: filter },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+          avgLatency: { $avg: "$latencyMs" },
+        },
+      },
+    ]),
+    McpLogModel.aggregate<{ _id: string; count: number }>([
+      { $match: filter },
+      { $group: { _id: "$toolName", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+    ]),
+    PatientModel.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .select("_id name phone age gender registrationStatus registeredDate lastVisit")
+      .lean(),
+    AppointmentModel.find(filter)
+      .sort({ date: -1, time: -1 })
+      .limit(12)
+      .select("_id patientId patientName patientPhone date time durationMinutes procedure status")
+      .lean(),
+    PaymentModel.find(filter)
+      .sort({ date: -1, createdAt: -1 })
+      .limit(10)
+      .select("_id patientName date time amount paymentMethod receiptNo isRefund")
+      .lean(),
+    McpLogModel.find(filter)
+      .sort({ timestamp: -1 })
+      .limit(15)
+      .select("_id toolName status latencyMs error timestamp")
+      .lean(),
+  ]);
+
+  const appointmentsByStatus = {
+    scheduled: 0,
+    completed: 0,
+    cancelled: 0,
+    missed: 0,
+  };
+  for (const row of aptStatusAgg) {
+    if (row._id in appointmentsByStatus) {
+      appointmentsByStatus[row._id as keyof typeof appointmentsByStatus] = row.count;
+    }
+  }
+  const appointmentCount =
+    appointmentsByStatus.scheduled +
+    appointmentsByStatus.completed +
+    appointmentsByStatus.cancelled +
+    appointmentsByStatus.missed;
+
+  const totalBilled = feeAgg[0]?.totalBilled || 0;
+  let totalCollected = 0;
+  let totalRefunds = 0;
+  const paymentsByMethod = { UPI: 0, Cash: 0, Card: 0 };
+
+  for (const row of paymentAgg) {
+    if (row._id.isRefund) {
+      totalRefunds += row.total;
+    } else {
+      totalCollected += row.total;
+      const method = row._id.method;
+      if (method === "UPI" || method === "Cash" || method === "Card") {
+        paymentsByMethod[method] += row.total;
+      }
+    }
+  }
+
+  const netCollected = Math.max(0, totalCollected - totalRefunds);
+  const outstandingBalance = Math.max(0, totalBilled - netCollected);
+
+  const successGroup = mcpStatsAgg.find((g) => g._id === "success");
+  const errorGroup = mcpStatsAgg.find((g) => g._id === "error");
+  const mcpSuccessCount = successGroup?.count || 0;
+  const mcpErrorCount = errorGroup?.count || 0;
+  const mcpCallsTotal = mcpSuccessCount + mcpErrorCount;
+  const mcpSuccessRate =
+    mcpCallsTotal > 0 ? Math.round((mcpSuccessCount / mcpCallsTotal) * 1000) / 10 : 100;
+  const mcpAvgLatencyMs = Math.round(successGroup?.avgLatency || 0);
+
+  const totalToolCalls = topToolsAgg.reduce((acc, t) => acc + t.count, 0) || 1;
+  const topMcpTools = topToolsAgg.map((t) => ({
+    name: t._id,
+    count: t.count,
+    percentage: Math.round((t.count / totalToolCalls) * 100),
+  }));
+
+  const summary = mapProfileToClinicSummary(profile, {
+    patientCount,
+    appointmentCount,
+    completedAppointments: appointmentsByStatus.completed,
+    totalCollected,
+    totalBilled,
+  });
+
+  return {
+    clinic: {
+      ...summary,
+      qualification: profile.qualification || "BDS, MDS",
+      regNo: profile.regNo ?? "",
+      slotDuration: profile.slotDuration || 30,
+      workingHoursStart: profile.workingHoursStart || "09:30 AM",
+      workingHoursEnd: profile.workingHoursEnd || "08:00 PM",
+      receiptFooter:
+        profile.receiptFooter ||
+        "Thank you for visiting! For dental emergencies, contact our clinic.",
+      isConfigured: Boolean(isClinicConfigured(profile)),
+      appointmentTreatments: [...getAppointmentTreatments(profile.appointmentTreatments)],
+      mcpTokenRevokedAt: profile.mcpTokenRevokedAt
+        ? new Date(profile.mcpTokenRevokedAt).toISOString()
+        : null,
+      updatedAt: profile.updatedAt ? new Date(profile.updatedAt).toISOString() : null,
+    },
+    metrics: {
+      provisionalPatients,
+      completePatients: Math.max(0, patientCount - provisionalPatients),
+      appointmentsByStatus,
+      outstandingBalance,
+      totalRefunds,
+      paymentsByMethod,
+      mcpCallsToday,
+      mcpCallsTotal,
+      mcpSuccessRate,
+      mcpAvgLatencyMs,
+      mcpErrorCount,
+    },
+    recentPatients: (recentPatientsRaw as any[]).map((p) => ({
+      _id: String(p._id),
+      name: p.name,
+      phone: p.phone,
+      age: p.age,
+      gender: p.gender,
+      registrationStatus: p.registrationStatus === "provisional" ? "provisional" : "complete",
+      registeredDate: p.registeredDate || "",
+      lastVisit: p.lastVisit || null,
+    })),
+    recentAppointments: (recentAppointmentsRaw as any[]).map((a) => ({
+      _id: String(a._id),
+      patientId: String(a.patientId),
+      patientName: a.patientName,
+      patientPhone: a.patientPhone,
+      date: a.date,
+      time: a.time,
+      durationMinutes: a.durationMinutes || 30,
+      procedure: a.procedure,
+      status: a.status,
+    })),
+    recentPayments: (recentPaymentsRaw as any[]).map((pay) => ({
+      _id: String(pay._id),
+      patientName: pay.patientName,
+      date: pay.date,
+      time: pay.time,
+      amount: pay.amount,
+      paymentMethod: pay.paymentMethod || "UPI",
+      receiptNo: pay.receiptNo,
+      isRefund: Boolean(pay.isRefund),
+    })),
+    recentMcpLogs: (recentMcpLogsRaw as any[]).map((log) => ({
+      _id: String(log._id),
+      toolName: log.toolName,
+      status: log.status === "error" ? "error" : "success",
+      latencyMs: log.latencyMs || 0,
+      error: log.error || "",
+      timestamp: log.timestamp ? new Date(log.timestamp).toISOString() : new Date().toISOString(),
+    })),
+    topMcpTools,
+  };
 }
 
 export async function toggleClinicStatus(
