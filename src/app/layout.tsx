@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { FloatingChatGPTLink } from "@/components/ChatGPTLink";
 import { AuthProvider } from "@/components/providers/AuthProvider";
@@ -48,6 +49,15 @@ export default function RootLayout({
       lang="en"
       className={`scroll-smooth ${plusJakartaSans.variable}`}
     >
+      <head>
+        <Script id="microsoft-clarity" strategy="beforeInteractive">
+          {`(function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zy1o0soagn");`}
+        </Script>
+      </head>
       <body className="min-h-screen bg-[#FBF9F1] text-[#1E2D2B] selection:bg-[#BDDBD1] selection:text-[#162321] font-sans antialiased">
         <AuthProvider>{children}</AuthProvider>
         <FloatingChatGPTLink />
