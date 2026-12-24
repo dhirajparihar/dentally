@@ -31,6 +31,11 @@ export const metadata: Metadata = {
     siteName: "Reline Dental",
     type: "website",
   },
+  verification: {
+    other: {
+      "msvalidate.01": "1371025E689D6CBBCE619167C47D519E",
+    },
+  },
 };
 
 export default function RootLayout({
