@@ -13,7 +13,6 @@ import {
   Clock,
   Cpu,
   CreditCard,
-  IndianRupee,
   Key,
   Mail,
   MapPin,
@@ -36,8 +35,9 @@ import {
 import {
   formatAdminDate,
   formatAdminDateTime,
-  formatInr,
+  formatAdminMoney,
 } from "@/components/admin/adminFormatters";
+import { getClinicPaymentMethods, getCurrencyConfig } from "@/lib/currency";
 import type { AdminClinicDetail } from "@/lib/db/adminRepository";
 
 type DetailTab = "overview" | "clinical" | "billing" | "mcp";
@@ -471,14 +471,14 @@ export default function AdminClinicDetailPage() {
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#52627A]">Revenue Collected</span>
             <span className="overview-metric-icon w-8 h-8 rounded-xl flex items-center justify-center">
-              <IndianRupee className="w-4 h-4" />
+              <CreditCard className="w-4 h-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight text-[#111C3A]">
-            {formatInr(clinic.totalCollected)}
+            {formatAdminMoney(clinic.totalCollected, clinic.currency)}
           </p>
           <p className="mt-1 text-[11px] text-[#64748B]">
-            Billed {formatInr(clinic.totalBilled)} &middot; Due {formatInr(metrics.outstandingBalance)}
+            Billed {formatAdminMoney(clinic.totalBilled, clinic.currency)} &middot; Due {formatAdminMoney(metrics.outstandingBalance, clinic.currency)}
           </p>
         </div>
 
@@ -566,10 +566,12 @@ export default function AdminClinicDetailPage() {
               <div className="p-3.5 rounded-2xl bg-[#FAFBFC] border border-[#E4E9F0]">
                 <dt className="text-[#64748B] font-medium flex items-center gap-1.5">
                   <QrCode className="w-3.5 h-3.5 text-[#0089A8]" />
-                  Chairside UPI ID
+                  {getCurrencyConfig(clinic.currency).supportsUpi ? "Chairside UPI ID" : "Billing Currency"}
                 </dt>
                 <dd className="mt-1 font-mono font-semibold text-[#111C3A]">
-                  {clinic.upiId || "Not configured"}
+                  {getCurrencyConfig(clinic.currency).supportsUpi
+                    ? clinic.upiId || "Not configured"
+                    : getCurrencyConfig(clinic.currency).label}
                 </dd>
               </div>
 
@@ -586,7 +588,7 @@ export default function AdminClinicDetailPage() {
               <div className="p-3.5 rounded-2xl bg-[#FAFBFC] border border-[#E4E9F0]">
                 <dt className="text-[#64748B] font-medium flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#0089A8]" />
-                  DCI / Registration Number
+                  {getCurrencyConfig(clinic.currency).regLabel}
                 </dt>
                 <dd className="mt-1 font-mono font-semibold text-[#111C3A]">
                   {clinic.regNo || "Not provided"}
@@ -627,7 +629,7 @@ export default function AdminClinicDetailPage() {
                         </div>
                       </div>
                       <span className="font-mono font-bold text-[#0089A8] shrink-0">
-                        {typeof t.charge === "number" ? formatInr(t.charge) : "Custom"}
+                        {typeof t.charge === "number" ? formatAdminMoney(t.charge, clinic.currency) : "Custom"}
                       </span>
                     </div>
                   ))}
@@ -823,25 +825,25 @@ export default function AdminClinicDetailPage() {
             <div className="p-5 rounded-3xl bg-white border border-[#E4E9F0] shadow-xs">
               <span className="text-[11px] font-mono text-[#64748B] block">Total Billed (Net Fees)</span>
               <span className="text-xl font-bold font-mono text-[#111C3A] mt-1 block">
-                {formatInr(clinic.totalBilled)}
+                {formatAdminMoney(clinic.totalBilled, clinic.currency)}
               </span>
             </div>
             <div className="p-5 rounded-3xl bg-white border border-[#E4E9F0] shadow-xs">
               <span className="text-[11px] font-mono text-[#64748B] block">Gross Collected</span>
               <span className="text-xl font-bold font-mono text-emerald-700 mt-1 block">
-                {formatInr(clinic.totalCollected)}
+                {formatAdminMoney(clinic.totalCollected, clinic.currency)}
               </span>
             </div>
             <div className="p-5 rounded-3xl bg-white border border-[#E4E9F0] shadow-xs">
               <span className="text-[11px] font-mono text-[#64748B] block">Refunds Issued</span>
               <span className="text-xl font-bold font-mono text-amber-700 mt-1 block">
-                {formatInr(metrics.totalRefunds)}
+                {formatAdminMoney(metrics.totalRefunds, clinic.currency)}
               </span>
             </div>
             <div className="p-5 rounded-3xl bg-white border border-[#E4E9F0] shadow-xs">
               <span className="text-[11px] font-mono text-[#64748B] block">Outstanding Balance</span>
               <span className="text-xl font-bold font-mono text-rose-700 mt-1 block">
-                {formatInr(metrics.outstandingBalance)}
+                {formatAdminMoney(metrics.outstandingBalance, clinic.currency)}
               </span>
             </div>
           </div>
@@ -853,14 +855,14 @@ export default function AdminClinicDetailPage() {
                 Collection by Payment Method
               </h3>
               <div className="space-y-2.5 text-xs">
-                {(["UPI", "Cash", "Card"] as const).map((method) => (
+                {getClinicPaymentMethods(clinic.currency).map((method) => (
                   <div
                     key={method}
                     className="flex items-center justify-between p-3 rounded-xl bg-[#FAFBFC] border border-[#E4E9F0]"
                   >
                     <span className="font-semibold text-[#52627A]">{method}</span>
                     <span className="font-mono font-bold text-[#111C3A]">
-                      {formatInr(metrics.paymentsByMethod[method])}
+                      {formatAdminMoney(metrics.paymentsByMethod[method] ?? 0, clinic.currency)}
                     </span>
                   </div>
                 ))}
@@ -913,7 +915,9 @@ export default function AdminClinicDetailPage() {
                           pay.isRefund ? "text-rose-700" : "text-emerald-700"
                         }`}
                       >
-                        {pay.isRefund ? `-${formatInr(pay.amount)}` : formatInr(pay.amount)}
+                        {pay.isRefund
+                          ? `-${formatAdminMoney(pay.amount, clinic.currency)}`
+                          : formatAdminMoney(pay.amount, clinic.currency)}
                       </span>
                     </div>
                   ))}

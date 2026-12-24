@@ -17,8 +17,8 @@ const scenarios = [
   {
     id: "patient",
     label: "Patient lookup",
-    prompt: "Find Rahul Sharma’s patient record.",
-    summary: "I found Rahul Sharma’s record. Here’s a summary of his last visit.",
+    prompt: "Find Oliver Bennett’s patient record.",
+    summary: "I found Oliver Bennett’s record. Here’s a summary of his last visit.",
     details: [
       { label: "Last visit", value: "Root canal treatment" },
       { label: "Allergy on file", value: "Penicillin" },
@@ -27,21 +27,21 @@ const scenarios = [
   {
     id: "balance",
     label: "Patient balance",
-    prompt: "How much has Rahul paid so far?",
-    summary: "Rahul has paid ₹11,500 toward ₹16,500 in treatment fees.",
+    prompt: "How much has Oliver paid so far?",
+    summary: "Oliver has paid £420 toward £650 in treatment fees.",
     details: [
-      { label: "Payments received", value: "₹11,500" },
-      { label: "Outstanding balance", value: "₹5,000" },
+      { label: "Payments received", value: "£420" },
+      { label: "Outstanding balance", value: "£230" },
     ],
   },
   {
     id: "collections",
     label: "Daily collections",
     prompt: "How much did we collect today?",
-    summary: "Your practice collected ₹4,000 today.",
+    summary: "Your practice collected £580 today.",
     details: [
-      { label: "UPI", value: "₹4,000" },
-      { label: "Cash and card", value: "₹0" },
+      { label: "Card", value: "£420" },
+      { label: "Bank transfer & cash", value: "£160" },
     ],
   },
 ];

@@ -239,13 +239,25 @@ test("online booking matches the full name and normalized mobile without guessin
   assert.equal(bookingIdentitySchema.safeParse({ ...returning, phone: "90000abc101" }).success, false);
 });
 
-test("new online registrations require a 10-digit number after normalizing supported Indian formats", () => {
+test("new online registrations accept UK, Ireland, Australia, Canada, and India formats and reject malformed numbers", () => {
   const identity = { kind: "new", ...patient };
-  for (const phone of ["9000000101", "09000000101", "+91 90000-00101", "0091 (90000) 00101"]) {
-    assert.equal(normalizeOnlineRegistrationPhone(phone), patient.phone);
+  for (const [phone, expected] of [
+    ["9000000101", patient.phone],
+    ["09000000101", patient.phone],
+    ["+91 90000-00101", patient.phone],
+    ["0091 (90000) 00101", patient.phone],
+    ["+44 7700 900123", "7700900123"],
+    ["07700 900123", "7700900123"],
+    ["+353 87 123 4567", "871234567"],
+    ["087 123 4567", "871234567"],
+    ["+61 412 345 678", "412345678"],
+    ["0412 345 678", "412345678"],
+    ["+1 416 555 0199", "4165550199"],
+  ]) {
+    assert.equal(normalizeOnlineRegistrationPhone(phone), expected);
     assert.equal(bookingIdentitySchema.safeParse({ ...identity, phone }).success, true);
   }
-  for (const phone of ["900000010", "90000001012", "+1 90000-00101", "+9000000101", "90000+00101", "90000abc101"]) {
+  for (const phone of ["900000010", "90000001012", "+1234", "90000+00101", "90000abc101"]) {
     assert.equal(normalizeOnlineRegistrationPhone(phone), "");
     assert.equal(bookingIdentitySchema.safeParse({ ...identity, phone }).success, false);
   }

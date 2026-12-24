@@ -2,6 +2,7 @@ import mongoose, { Schema, Document } from "mongoose";
 import { defaultAppointmentTreatments, type AppointmentTreatment } from "@/lib/appointmentTreatments";
 import type { ClinicBookingHours, ClinicDateSchedule } from "@/lib/appointmentTime";
 import type { OnlineBookingSettings } from "@/lib/onlineBooking";
+import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES, type ClinicCurrency } from "@/lib/currency";
 
 export interface IClinicProfile extends Document {
   dentistEmail: string;
@@ -12,6 +13,7 @@ export interface IClinicProfile extends Document {
   phone: string;
   email: string;
   address: string;
+  currency?: ClinicCurrency;
   upiId: string;
   slotDuration: number;
   workingHoursStart: string;
@@ -75,17 +77,18 @@ const ClinicDateScheduleSchema = new Schema<ClinicDateSchedule>(
 const ClinicProfileSchema = new Schema<IClinicProfile>(
   {
     dentistEmail: { type: String, required: true, unique: true, index: true },
-    name: { type: String, default: "Dentally Clinic" },
+    name: { type: String, default: "Reline Dental Clinic" },
     dentistName: { type: String, default: "Doctor" },
-    qualification: { type: String, default: "BDS, MDS" },
-    regNo: { type: String, default: "DCI-ONLINE" },
-    phone: { type: String, default: "+91 98200 11223" },
+    qualification: { type: String, default: "BDS" },
+    regNo: { type: String, default: "" },
+    phone: { type: String, default: "+44 20 7946 0958" },
     email: { type: String, default: "" },
-    address: { type: String, default: "Dental Operatory" },
-    upiId: { type: String, default: "dentally@upi" },
+    address: { type: String, default: "Dental Practice" },
+    currency: { type: String, enum: [...SUPPORTED_CURRENCIES], default: DEFAULT_CURRENCY },
+    upiId: { type: String, default: "" },
     slotDuration: { type: Number, default: 30 },
-    workingHoursStart: { type: String, default: "09:30 AM" },
-    workingHoursEnd: { type: String, default: "08:00 PM" },
+    workingHoursStart: { type: String, default: "09:00 AM" },
+    workingHoursEnd: { type: String, default: "06:00 PM" },
     dateSchedules: { type: [ClinicDateScheduleSchema], default: undefined },
     appointmentTreatments: {
       type: [AppointmentTreatmentSchema],

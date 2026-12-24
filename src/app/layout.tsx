@@ -11,9 +11,26 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Dentally — The AI-Native Dental Operating System",
-  description: "Seamlessly connect your dental clinic to ChatGPT and Claude via Model Context Protocol (MCP). Zero API keys, 1-click Google sign-in, appointment management, and chairside AI collections.",
-  keywords: ["dental software", "mcp server", "chatgpt dental", "dental EHR", "appointment scheduling", "dentist dashboard"],
+  metadataBase: new URL("https://dentally.reline.me"),
+  title: "Reline Dental — AI Dental Practice Management & ChatGPT MCP",
+  description:
+    "Cloud dental practice management with AI clinical notes, online patient booking, and ChatGPT MCP integration for practices in the UK, Ireland, Australia, and Canada.",
+  keywords: [
+    "dental practice management software",
+    "AI dental clinical notes",
+    "ChatGPT dental MCP",
+    "dental online booking",
+    "dental patient portal",
+    "dental CRM software UK Ireland Australia Canada",
+  ],
+  openGraph: {
+    title: "Reline Dental — AI Dental Practice Management & ChatGPT MCP",
+    description:
+      "Manage patient records, AI clinical notes, online booking, and payments in one workspace connected to ChatGPT.",
+    url: "https://dentally.reline.me",
+    siteName: "Reline Dental",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

@@ -75,8 +75,8 @@ export const authOptions: NextAuthOptions = {
               : `Dr. ${rawName}`)
           : "Doctor";
         const defaultClinicName = rawName
-          ? `${rawName.replace(/^dr\.?\s+/i, "")}'s Dental Studio`
-          : "Dentally Clinic";
+          ? `${rawName.replace(/^dr\.?\s+/i, "")}'s Dental Practice`
+          : "Reline Dental Clinic";
 
         await ClinicProfileModel.findOneAndUpdate(
           { dentistEmail: normalizedEmail },
@@ -85,17 +85,18 @@ export const authOptions: NextAuthOptions = {
               dentistEmail: normalizedEmail,
               dentistName: doctorName,
               name: defaultClinicName,
-              qualification: "BDS, MDS",
-              regNo: "DCI-ONLINE",
-              phone: "+91 98200 11223",
+              qualification: "BDS",
+              regNo: "",
+              phone: "+44 20 7946 0958",
               email: normalizedEmail,
-              address: "Dental Operatory",
-              upiId: "dentally@upi",
+              address: "Dental Practice",
+              currency: "GBP",
+              upiId: "",
               slotDuration: 30,
-              workingHoursStart: "09:30 AM",
-              workingHoursEnd: "08:00 PM",
+              workingHoursStart: "09:00 AM",
+              workingHoursEnd: "06:00 PM",
               receiptFooter:
-                "Thank you for trusting us with your dental care! For emergencies, contact our clinic.",
+                "Thank you for trusting us with your dental care! For emergencies, please contact our practice.",
               isConfigured: false,
               status: "active",
               isActive: true,

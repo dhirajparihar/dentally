@@ -5,6 +5,7 @@ import { WorkspaceDialog } from "@/components/dashboard/WorkspaceDialog";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Banknote,
   CreditCard,
   Plus,
   Search,
@@ -15,7 +16,6 @@ import {
   Receipt,
   QrCode,
   Share2,
-  IndianRupee,
   FileText,
 } from "lucide-react";
 import {
@@ -27,6 +27,7 @@ import {
 } from "@/lib/mockData";
 import { useRouter } from "next/navigation";
 import { useClinic } from "@/context/ClinicContext";
+import { formatMoney, formatWhatsAppRecipient, getCurrencyConfig } from "@/lib/currency";
 import { getAppointmentTreatments } from "@/lib/appointmentTreatments";
 import { FeeProcedurePicker } from "@/components/dashboard/FeeProcedurePicker";
 import { PatientPicker } from "@/components/dashboard/PatientPicker";
@@ -90,11 +91,14 @@ export default function FeesPage() {
   const todayStr = new Date().toISOString().split("T")[0];
 
   // Daily collection calculations
+  const currencyConfig = getCurrencyConfig(clinicProfile.currency);
+  const money = (amount: number) => formatMoney(amount, clinicProfile.currency);
   const todayPayments = payments.filter((p) => p.date === todayStr && !p.isRefund);
   const todayTotal = todayPayments.reduce((s, p) => s + p.amount, 0);
   const upiToday = todayPayments.filter((p) => p.paymentMethod === "UPI").reduce((s, p) => s + p.amount, 0);
   const cashToday = todayPayments.filter((p) => p.paymentMethod === "Cash").reduce((s, p) => s + p.amount, 0);
   const cardToday = todayPayments.filter((p) => p.paymentMethod === "Card").reduce((s, p) => s + p.amount, 0);
+  const bankToday = todayPayments.filter((p) => p.paymentMethod === "Bank Transfer").reduce((s, p) => s + p.amount, 0);
 
   // Calculate outstanding balance per patient
   const patientLedgers = patients.map((p) => {
@@ -129,10 +133,11 @@ export default function FeesPage() {
 
   // Quick WhatsApp Bill link generator
   const getWhatsAppBillUrl = (patient: Patient, outstanding: number, procedure?: string) => {
-    const cleanPhone = patient.phone.replace(/[^0-9]/g, "").replace(/^0+/, "");
-    const fullPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-    const doctorUpi = clinicProfile.upiId || `${clinicProfile.dentistName.toLowerCase().replace(/[^a-z]/g, "")}@upi`;
-    const msg = `Hello ${patient.name}, greeting from ${clinicProfile.name}.\n\nYour itemized account statement for recent treatment (${procedure || "Dental Procedure"}):\nOutstanding balance due: ₹${outstanding.toLocaleString()}.\n\nYou can pay directly via UPI to: ${doctorUpi}, or scan our QR code on your next visit.\n\nWarm regards,\n${clinicProfile.dentistName} • ${clinicProfile.phone}`;
+    const fullPhone = formatWhatsAppRecipient(patient.phone, clinicProfile.currency);
+    const paymentLine = currencyConfig.supportsUpi && clinicProfile.upiId
+      ? `You can pay directly via UPI to: ${clinicProfile.upiId}, or at the clinic desk.`
+      : `Please contact ${clinicProfile.phone} or settle at your next visit.`;
+    const msg = `Hello ${patient.name}, greeting from ${clinicProfile.name}.\n\nYour itemized account statement for recent treatment (${procedure || "Dental Procedure"}):\nOutstanding balance due: ${money(outstanding)}.\n\n${paymentLine}\n\nWarm regards,\n${clinicProfile.dentistName} • ${clinicProfile.phone}`;
     return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -163,11 +168,25 @@ export default function FeesPage() {
     setIsAddFeeOpen(false);
   };
 
-  const money = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
-  const matchesSearch = (...values: (string | undefined)[]) => values.some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()));
-  const visibleDues = unpaidDuesList.filter(({ patient, latestFee }) => matchesSearch(patient.name, patient._id, patient.phone, latestFee?.procedureName));
-  const visibleFees = fees.filter((fee) => matchesSearch(fee.patientName, fee.patientId, fee.procedureName, fee.tooth, fee.date, fee.notes));
-  const visiblePayments = payments.filter((payment) => matchesSearch(payment.patientName, payment.patientId, payment.receiptNo, payment.paymentMethod, payment.notes, payment.date));
+  const matchesSearch = (...values: (string | undefined)[]) =>
+    values.some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleDues = unpaidDuesList.filter(({ patient, latestFee }) =>
+    matchesSearch(patient.name, patient._id, patient.phone, latestFee?.procedureName)
+  );
+  const visibleFees = fees.filter((fee) =>
+    matchesSearch(fee.patientName, fee.patientId, fee.procedureName, fee.tooth, fee.date, fee.notes)
+  );
+  const visiblePayments = payments.filter((payment) =>
+    matchesSearch(
+      payment.patientName,
+      payment.patientId,
+      payment.receiptNo,
+      payment.paymentMethod,
+      payment.notes,
+      payment.date
+    )
+  );
+
   const openPayment = (patientId?: string, amount?: number, notes?: string) => {
     const ledger = unpaidDuesList[0];
     setPaymentDefaults({
@@ -177,7 +196,15 @@ export default function FeesPage() {
     });
   };
   const summaries = [
-    { label: "Collected Today", value: money(todayTotal), detail: `UPI ${money(upiToday)} / Cash ${money(cashToday)} / Card ${money(cardToday)}`, icon: IndianRupee, tone: "green" },
+    {
+      label: "Collected Today",
+      value: money(todayTotal),
+      detail: currencyConfig.supportsUpi
+        ? `UPI ${money(upiToday)} / Card ${money(cardToday)} / Cash ${money(cashToday)}`
+        : `Card ${money(cardToday)} / Bank ${money(bankToday)} / Cash ${money(cashToday)}`,
+      icon: Banknote,
+      tone: "green",
+    },
     { label: "Outstanding", value: money(totalPendingClinic), detail: `${unpaidDuesList.length} patients with dues`, icon: AlertCircle, tone: "rose" },
     { label: "Invoices", value: fees.length, detail: "Treatment charges", icon: Receipt, tone: "teal" },
     { label: "Payments", value: payments.length, detail: "Receipts issued", icon: CreditCard, tone: "teal" },
@@ -209,7 +236,7 @@ export default function FeesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={loading || patients.length === 0} onClick={openAddFee} className="workspace-button secondary"><Plus size={16} />Add Fee</button>
-          <button type="button" disabled={loading || patients.length === 0} onClick={() => openPayment()} className="workspace-button primary"><IndianRupee size={16} />Record Payment</button>
+          <button type="button" disabled={loading || patients.length === 0} onClick={() => openPayment()} className="workspace-button primary"><Banknote size={16} />Record Payment</button>
         </div>
       </div>
       {!loading && patients.length === 0 && <p className="text-sm text-[#64748B]">Add a patient from the <Link href="/dashboard/patients" className="font-semibold text-[#0089A8]">Patients</Link> page to start billing.</p>}
@@ -260,7 +287,12 @@ export default function FeesPage() {
                 {latestFee && <p className="mt-3 text-xs leading-5 text-[#52627A]">{latestFee.procedureName}{latestFee.tooth && <span> &middot; {latestFee.tooth}</span>}</p>}
                 <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#64748B]"><span>Billed <strong className="font-medium text-[#111C3A]">{money(totalBilled)}</strong></span><span>Paid <strong className="font-medium text-[#197344]">{money(totalPaid)}</strong></span></div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E9F0] pt-3">
-                  <div className="flex flex-wrap gap-2"><a href={getWhatsAppBillUrl(patient, outstanding, latestFee?.procedureName)} target="_blank" rel="noopener noreferrer" className="workspace-button secondary small"><Share2 size={14} />Remind</a><button type="button" onClick={() => { setQrModalData({ patientId: patient._id, patientName: patient.name, amount: outstanding, procedure: latestFee?.procedureName }); setQrRecordedSuccess(null); }} className="workspace-button secondary small"><QrCode size={14} />UPI QR</button></div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={getWhatsAppBillUrl(patient, outstanding, latestFee?.procedureName)} target="_blank" rel="noopener noreferrer" className="workspace-button secondary small"><Share2 size={14} />Remind</a>
+                    {currencyConfig.supportsUpi && (
+                      <button type="button" onClick={() => { setQrModalData({ patientId: patient._id, patientName: patient.name, amount: outstanding, procedure: latestFee?.procedureName }); setQrRecordedSuccess(null); }} className="workspace-button secondary small"><QrCode size={14} />UPI QR</button>
+                    )}
+                  </div>
                   <button type="button" onClick={() => openPayment(patient._id, outstanding, `Balance payment for ${latestFee?.procedureName || "Treatment"}`)} className="workspace-button primary small">Collect</button>
                 </div>
               </article>
@@ -348,7 +380,7 @@ export default function FeesPage() {
                 onClick={() => openPayment()}
                 className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#0089A8] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00738E]"
               >
-                <IndianRupee size={14} /> Record Payment
+                <Banknote size={14} /> Record Payment
               </button>
             )}
           </div>
@@ -391,6 +423,7 @@ export default function FeesPage() {
                   <FeeProcedurePicker
                     treatments={treatments}
                     value={feeForm.procedure}
+                    currency={clinicProfile.currency}
                     onChange={(procedure, suggestedAmount) => setFeeForm((previous) => ({
                       ...previous,
                       procedure,
@@ -413,7 +446,7 @@ export default function FeesPage() {
 
               <div className="workspace-form-grid">
                 <div>
-                  <label htmlFor="fees-fee-amount" className="font-semibold text-[#111C3A] block mb-1">Fee Amount (₹) *</label>
+                  <label htmlFor="fees-fee-amount" className="font-semibold text-[#111C3A] block mb-1">Fee Amount ({currencyConfig.symbol}) *</label>
                   <input id="fees-fee-amount"
                     type="number"
                     required
@@ -426,7 +459,7 @@ export default function FeesPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="fees-discount" className="font-semibold text-[#111C3A] block mb-1">Discount (₹)</label>
+                  <label htmlFor="fees-discount" className="font-semibold text-[#111C3A] block mb-1">Discount ({currencyConfig.symbol})</label>
                   <input id="fees-discount"
                     type="number"
                     value={feeForm.discount}
@@ -499,7 +532,7 @@ export default function FeesPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                    `upi://pay?pa=${clinicProfile.upiId || "dentally@upi"}&pn=${encodeURIComponent(
+                    `upi://pay?pa=${clinicProfile.upiId || ""}&pn=${encodeURIComponent(
                       clinicProfile.name
                     )}&am=${qrModalData.amount}&cu=INR`
                   )}`}
@@ -517,11 +550,13 @@ export default function FeesPage() {
             <div className="space-y-1">
               <span className="text-xs text-[#64748B] block">Paying for: {qrModalData.patientName}</span>
               <div className="text-2xl font-bold tracking-tight text-[#111C3A]">
-                ₹{qrModalData.amount.toLocaleString()}
+                {money(qrModalData.amount)}
               </div>
-              <span className="text-[10px] font-mono text-[#7E9691] block">
-                UPI ID: {clinicProfile.upiId || "dentally@upi"}
-              </span>
+              {clinicProfile.upiId && (
+                <span className="text-[10px] font-mono text-[#7E9691] block">
+                  UPI ID: {clinicProfile.upiId}
+                </span>
+              )}
             </div>
 
             {qrRecordedSuccess ? (
@@ -551,7 +586,7 @@ export default function FeesPage() {
                         notes: `Chairside UPI QR payment${qrModalData.procedure ? ` for ${qrModalData.procedure}` : ""}`,
                         receiptNo: `REC-${Date.now().toString().slice(-4)}`,
                       });
-                      setQrRecordedSuccess(`₹${qrModalData.amount.toLocaleString()} credited successfully!`);
+                      setQrRecordedSuccess(`${money(qrModalData.amount)} credited successfully!`);
                       setTimeout(() => {
                         setQrModalData(null);
                         setQrRecordedSuccess(null);
@@ -565,7 +600,7 @@ export default function FeesPage() {
                   className="w-full py-2.5 rounded-xl bg-[#0089A8] hover:bg-[#00738E] text-white font-semibold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5"
                 >
                   <CheckCircle2 size={14} />
-                  <span>{isRecordingQrPayment ? "Recording..." : `Record ₹${qrModalData.amount.toLocaleString()} as Paid`}</span>
+                  <span>{isRecordingQrPayment ? "Recording..." : `Record ${money(qrModalData.amount)} as Paid`}</span>
                 </button>
                 <button
                   type="button"
@@ -616,7 +651,7 @@ export default function FeesPage() {
               </div>
               <div className="pt-2 border-t border-[#E4E9F0] flex justify-between text-sm">
                 <span className="font-bold text-[#111C3A]">Amount Received:</span>
-                <strong className="text-emerald-700 font-bold">₹{selectedReceipt.amount.toLocaleString()}</strong>
+                <strong className="text-emerald-700 font-bold">{money(selectedReceipt.amount)}</strong>
               </div>
             </div>
 
@@ -656,7 +691,7 @@ export default function FeesPage() {
             <div className="flex items-start justify-between pb-3 border-b border-[#E4E9F0]">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#0089A8] font-bold">
-                  Treatment Tax Invoice &middot; SAC 999312
+                  {currencyConfig.supportsUpi ? "Treatment Tax Invoice · SAC 999312" : "Official Treatment Invoice"}
                 </span>
                 <h3 className="font-bold text-lg text-[#111C3A] mt-0.5">{clinicProfile.name}</h3>
                 <p className="text-[11px] text-[#64748B]">
@@ -687,12 +722,14 @@ export default function FeesPage() {
                 <span className="text-[#8291A7] font-mono text-[10px] block">INVOICE NO & DATE</span>
                 <strong className="text-[#111C3A] font-mono text-xs">INV-{selectedInvoice._id.slice(-6).toUpperCase()}</strong>
                 <p className="text-[#64748B] text-[11px] font-mono mt-0.5">Date: {selectedInvoice.date}</p>
-                <p className="text-[#0089A8] text-[10px] font-mono uppercase font-bold">SAC: 999312 (Dental Healthcare)</p>
+                <p className="text-[#0089A8] text-[10px] font-mono uppercase font-bold">
+                  {currencyConfig.supportsUpi ? "SAC: 999312 (Dental Healthcare)" : "Dental Healthcare Services"}
+                </p>
               </div>
             </div>
 
             {/* Table */}
-            <TreatmentBreakdown invoice={selectedInvoice} />
+            <TreatmentBreakdown invoice={selectedInvoice} currency={clinicProfile.currency} />
 
             {/* Settlement summary */}
             {(() => {
@@ -711,12 +748,12 @@ export default function FeesPage() {
                           : "bg-rose-100 text-rose-800"
                       }`}
                     >
-                      {isPaid ? "Fully Settled" : settlement?.status === "partial" ? `Partial (₹${settlement.allocatedAmount.toLocaleString()} paid)` : "Unpaid / Balance Due"}
+                      {isPaid ? "Fully Settled" : settlement?.status === "partial" ? `Partial (${money(settlement.allocatedAmount)} paid)` : "Unpaid / Balance Due"}
                     </span>
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] text-[#64748B] block">Total Payable:</span>
-                    <span className="text-base font-bold font-mono text-[#111C3A]">₹{selectedInvoice.netAmount.toLocaleString()}</span>
+                    <span className="text-base font-bold font-mono text-[#111C3A]">{money(selectedInvoice.netAmount)}</span>
                   </div>
                 </div>
               );
@@ -725,7 +762,7 @@ export default function FeesPage() {
             {/* Doctor Signature Block for Print */}
             <div className="pt-6 hidden print:flex items-end justify-between border-t border-slate-300 mt-6">
               <div className="text-[9px] text-slate-500 font-mono">
-                Tax Exempted under Healthcare Services (SAC 999312) &middot; For Insurance Reimbursement
+                {currencyConfig.supportsUpi ? "Tax Exempted under Healthcare Services (SAC 999312) · For Insurance Reimbursement" : "Dental Healthcare Invoice · For Patient & Insurance Records"}
               </div>
               <div className="text-right">
                 <div className="w-36 border-b border-slate-700 mb-1"></div>

@@ -18,7 +18,8 @@ function load(file, dependencies = {}) {
   return module.exports;
 }
 
-const setup = load("lib/clinicOnboarding.ts");
+const currency = load("lib/currency.ts");
+const setup = load("lib/clinicOnboarding.ts", { "@/lib/currency": currency });
 const email = "doctor@example.test";
 const otherEmail = "other@example.test";
 const details = {
@@ -101,6 +102,7 @@ function fixture() {
     },
     "@/lib/validations/clinic": load("lib/validations/clinic.ts", {
       "@/lib/appointmentTime": load("lib/appointmentTime.ts"),
+      "@/lib/currency": currency,
       "@/lib/patientSearch": load("lib/patientSearch.ts"),
       "@/lib/appointmentTreatments": load("lib/appointmentTreatments.ts"),
       "@/lib/visitNotes": load("lib/visitNotes.ts"),

@@ -956,7 +956,7 @@ export default function AdminDashboardPage() {
                   <label htmlFor="admin-contact-phone" className="font-semibold text-[#111C3A] block mb-1">Contact Phone</label>
                   <input id="admin-contact-phone"
                     type="tel"
-                    placeholder="+91 98200 11223"
+                    placeholder="+44 20 7946 0958"
                     value={addForm.phone}
                     onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-[#E4E9F0] bg-[#FAFBFC] outline-none focus:border-[#0089A8] font-mono text-xs"

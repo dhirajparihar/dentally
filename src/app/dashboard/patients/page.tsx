@@ -6,6 +6,7 @@ import { AddPatientDialog } from "@/components/dashboard/AddPatientDialog";
 import { PatientDirectory } from "@/components/dashboard/PatientDirectory";
 import type { Patient } from "@/lib/mockData";
 import { buildPatientBalanceMap, type PatientBalance } from "@/lib/financials";
+import { formatMoney, formatWhatsAppRecipient } from "@/lib/currency";
 import { useClinic } from "@/context/ClinicContext";
 import { isOnlineRegistrationPatient } from "@/lib/onlineBookingIds";
 import { getPatientPhoneQuery, normalizePatientPhone } from "@/lib/patientSearch";
@@ -75,10 +76,9 @@ export default function PatientsPage() {
     });
 
   const getWhatsAppLink = (patient: Patient, balance: PatientBalance) => {
-    const cleanPhone = (patient.phone ?? "").replace(/[^0-9]/g, "").replace(/^0+/, "");
-    const fullPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const fullPhone = formatWhatsAppRecipient(patient.phone ?? "", clinicProfile.currency);
     const msg = balance.due > 0
-      ? `Hello ${patient.name}, this is from ${clinicProfile.name}. Outstanding balance on your dental account is ₹${balance.due.toLocaleString()}. Kindly reach out for UPI details or to schedule your next visit. Regards, ${clinicProfile.dentistName}.`
+      ? `Hello ${patient.name}, this is from ${clinicProfile.name}. Outstanding balance on your dental account is ${formatMoney(balance.due, clinicProfile.currency)}. Kindly reach out for payment details or to schedule your next visit. Regards, ${clinicProfile.dentistName}.`
       : `Hello ${patient.name}, this is from ${clinicProfile.name}. We hope you are doing well after your recent visit. Please reach out if you need any assistance! Regards, ${clinicProfile.dentistName}.`;
     return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
   };
@@ -142,7 +142,7 @@ export default function PatientsPage() {
           ) : <button type="button" onClick={() => { setSearch(""); setOnlineOnly(false); }} className="small-outline">{onlineOnly ? "Clear filters" : "Clear Search"}</button>}
         </div>
       ) : (
-        <PatientDirectory patients={filtered} balances={balancesMap} getShareHref={getWhatsAppLink} loading={loading} />
+        <PatientDirectory patients={filtered} balances={balancesMap} currency={clinicProfile.currency} getShareHref={getWhatsAppLink} loading={loading} />
       )}
 
       {isAddOpen && <AddPatientDialog onClose={() => setIsAddOpen(false)} />}

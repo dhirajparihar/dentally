@@ -15,9 +15,9 @@ export function Footer() {
         <div>
           <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight">
             <Image src="/logo.png" alt="" width={28} height={28} />
-            Dentally
+            Reline Dental
           </Link>
-          <p className="mt-2 text-xs text-dental-slate">© {new Date().getFullYear()} Dentally</p>
+          <p className="mt-2 text-xs text-dental-slate">© {new Date().getFullYear()} Reline Dental</p>
         </div>
         <nav aria-label="Footer navigation" className="flex max-w-xl flex-wrap gap-x-5 text-sm font-medium text-dental-slate lg:gap-x-7">
           {footerLinks.map(({ href, label }) => (

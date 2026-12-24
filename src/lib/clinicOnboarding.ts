@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 
 export const clinicOnboardingSchema = z.object({
   name: z.string().trim().min(1, "Enter your clinic name."),
@@ -11,6 +12,7 @@ export const clinicOnboardingSchema = z.object({
   dentistName: z.string().trim().min(1, "Enter the dentist’s name."),
   qualification: z.string().trim().min(1, "Enter your degree and specialization."),
   regNo: z.string().trim().default(""),
+  currency: z.enum(SUPPORTED_CURRENCIES).optional(),
 });
 
 export type ClinicOnboardingInput = z.infer<typeof clinicOnboardingSchema>;

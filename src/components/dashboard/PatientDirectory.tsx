@@ -2,10 +2,11 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import type { Patient } from "@/lib/mockData";
 import { isOnlineRegistrationPatient } from "@/lib/onlineBookingIds";
-import { formatINR, type PatientBalance } from "@/lib/financials";
+import { formatMoney } from "@/lib/currency";
+import type { PatientBalance } from "@/lib/financials";
 import { PatientActionMenu } from "./PatientActionMenu";
 
-const directoryDate = new Intl.DateTimeFormat("en-IN", {
+const directoryDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
 
@@ -14,9 +15,10 @@ function PatientDate({ value }: { value: string }) {
   return Number.isNaN(date.getTime()) ? value : <time dateTime={value}>{directoryDate.format(date)}</time>;
 }
 
-function PatientDirectoryRow({ patient, balance, shareHref }: {
+function PatientDirectoryRow({ patient, balance, currency, shareHref }: {
   patient: Patient;
   balance: PatientBalance;
+  currency?: string;
   shareHref: string;
 }) {
   const detailsHref = `/dashboard/patients/${encodeURIComponent(patient._id)}`;
@@ -27,8 +29,8 @@ function PatientDirectoryRow({ patient, balance, shareHref }: {
   const alerts = (patient.medicalAlerts ?? []).filter((alert) => alert.trim() && alert.trim().toLowerCase() !== "none");
   const balanceTone = balance.due > 0 ? "due" : balance.advance > 0 ? "advance" : "settled";
   const balanceLabel = balance.due > 0
-    ? `${formatINR(balance.due)} due`
-    : balance.advance > 0 ? `${formatINR(balance.advance)} advance` : "Settled";
+    ? `${formatMoney(balance.due, currency)} due`
+    : balance.advance > 0 ? `${formatMoney(balance.advance, currency)} advance` : "Settled";
   const phone = patient.phone?.trim();
 
   return (
@@ -77,9 +79,10 @@ function PatientDirectoryRow({ patient, balance, shareHref }: {
   );
 }
 
-export function PatientDirectory({ patients, balances, getShareHref, loading }: {
+export function PatientDirectory({ patients, balances, currency, getShareHref, loading }: {
   patients: readonly Patient[];
   balances: ReadonlyMap<string, PatientBalance>;
+  currency?: string;
   getShareHref: (patient: Patient, balance: PatientBalance) => string;
   loading: boolean;
 }) {
@@ -107,7 +110,7 @@ export function PatientDirectory({ patients, balances, getShareHref, loading }: 
             </tr>
           )) : patients.map((patient) => {
             const balance = balances.get(patient._id) ?? { due: 0, advance: 0 };
-            return <PatientDirectoryRow key={patient._id} patient={patient} balance={balance} shareHref={getShareHref(patient, balance)} />;
+            return <PatientDirectoryRow key={patient._id} patient={patient} balance={balance} currency={currency} shareHref={getShareHref(patient, balance)} />;
           })}
         </tbody>
       </table>

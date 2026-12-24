@@ -47,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             <div className="w-8 h-8 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
               <Image
                 src="/logo.png"
-                alt="Dentally Logo"
+                alt="Reline Dental Logo"
                 width={32}
                 height={32}
                 className="w-full h-full object-contain"
@@ -56,7 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             </div>
             <div className="flex items-baseline">
               <span className="font-bold text-xl tracking-tight text-[#111C3A] font-sans">
-                Dentally
+                Reline Dental
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#0089A8] ml-1" />
             </div>
@@ -128,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           >
             <div className="overflow-hidden min-w-0">
               <h5 className="text-xs font-semibold text-[#111C3A] truncate group-hover:text-[#0089A8] transition-colors">
-                {clinicProfile.name || "Dentally Practice"}
+                {clinicProfile.name || "Reline Dental Practice"}
               </h5>
               <p className="text-[10px] text-[#64748B] font-mono truncate">
                 Dr. {dentistNameWithoutTitle || "Doctor"}

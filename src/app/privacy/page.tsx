@@ -36,7 +36,7 @@ export default function PrivacyPolicyPage() {
               Privacy Policy
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B]">
-              Last updated: {lastUpdated} &middot; Effective immediately for all Dentally users
+              Last updated: {lastUpdated} &middot; Effective immediately for all Reline Dental users
             </p>
           </div>
 
@@ -77,10 +77,10 @@ export default function PrivacyPolicyPage() {
             <section className="space-y-3 bg-white p-6 sm:p-8 rounded-3xl border border-[#E4E9F0] shadow-xs">
               <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">1. Overview & Scope</h2>
               <p>
-                Dentally (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) provides an AI-native clinic operating system and practice management platform tailored specifically for licensed dental practitioners and private dental clinics.
+                Reline Dental (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) provides an AI-native clinic operating system and practice management platform tailored for licensed dental practitioners and private dental clinics across the UK, Ireland, Australia, Canada, and globally.
               </p>
               <p>
-                This Privacy Policy explains how we collect, use, safeguard, and disclose confidential dental practice data when you use the Dentally platform, including our web dashboard, clinic APIs, and Model Context Protocol (MCP) server endpoints.
+                This Privacy Policy explains how we collect, use, safeguard, and disclose confidential dental practice data when you use the Reline Dental platform, including our web dashboard, clinic APIs, online booking pages, and Model Context Protocol (MCP) server endpoints.
               </p>
             </section>
 
@@ -88,9 +88,9 @@ export default function PrivacyPolicyPage() {
               <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">2. Information We Collect</h2>
               <p>We process information strictly necessary to operate your clinic practice management software:</p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
-                <li><strong>Practitioner Account Data:</strong> Name, professional qualifications, dental registration number, clinic address, official contact number, Google account email, and UPI ID for payments.</li>
-                <li><strong>Patient Demographic & Clinical Records:</strong> Patient name, contact details, age, gender, emergency medical alerts (such as drug allergies or medical conditions), appointment logs, and clinical procedure notes.</li>
-                <li><strong>Financial & Fee Records:</strong> Itemized procedure billing amounts, discounts, payment transactions (UPI, Cash, Card), timestamps, receipt numbers, and outstanding/advance balances.</li>
+                <li><strong>Practitioner Account Data:</strong> Name, professional qualifications, dental registration number (e.g. GDC, IDC, AHPRA, or provincial license), clinic address, official contact number, Google account email, and regional billing configuration.</li>
+                <li><strong>Patient Demographic &amp; Clinical Records:</strong> Patient name, contact details, age, gender, emergency medical alerts (such as drug allergies or medical conditions), appointment logs, and clinical procedure notes.</li>
+                <li><strong>Financial &amp; Fee Records:</strong> Itemized procedure billing amounts, discounts, payment transactions (Card, Bank Transfer, Cash, Insurance, or UPI), timestamps, receipt numbers, and outstanding/advance balances.</li>
                 <li><strong>MCP Access Logs:</strong> Ephemeral tool call counts, latency metrics, and execution statuses for the AI assistant integrations.</li>
               </ul>
             </section>
@@ -111,9 +111,9 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section className="space-y-3 bg-white p-6 sm:p-8 rounded-3xl border border-[#E4E9F0] shadow-xs">
-              <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">4. AI Integrations & MCP Security</h2>
+              <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">4. AI Integrations &amp; MCP Security</h2>
               <p>
-                When you connect Dentally to AI clients (such as ChatGPT or Claude) via our MCP endpoint, tool requests are authenticated using your private HMAC-signed token.
+                When you connect Reline Dental to AI clients (such as ChatGPT or Claude) via our MCP endpoint, tool requests are authenticated using your private HMAC-signed token.
               </p>
               <p>
                 Only the data specifically requested by your voice or text prompts (e.g., today&apos;s appointments or a patient balance) is transmitted. Furthermore, data processed via our MCP protocol is handled under enterprise zero-data-retention standards and is never used to train public foundation models.
@@ -146,12 +146,12 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section className="space-y-3 bg-white p-6 sm:p-8 rounded-3xl border border-[#E4E9F0] shadow-xs">
-              <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">7. Contact & Inquiries</h2>
+              <h2 className="text-base sm:text-lg font-bold text-[#111C3A]">7. Contact &amp; Inquiries</h2>
               <p>
-                If you have any questions or data privacy concerns regarding Dentally, please reach out to our privacy team:
+                If you have any questions or data privacy concerns regarding Reline Dental, please reach out to our privacy team:
               </p>
               <p className="font-mono text-xs text-[#0089A8]">
-                Email: privacy@dentally.reline.me &middot; Support: support@dentally.reline.me
+                Email: privacy@reline.me &middot; Support: support@reline.me
               </p>
             </section>
 

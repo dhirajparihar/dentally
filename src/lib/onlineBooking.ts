@@ -18,7 +18,7 @@ export const onlineBookingCodeSchema = z.string().regex(/^[a-f0-9]{32}$/);
 
 const patientName = z.string().trim().min(1, "Enter your full name.").max(100, "Enter up to 100 characters.");
 const patientPhone = z.string().trim().max(25);
-export const onlineRegistrationPhoneError = "Enter a 10-digit Indian mobile number.";
+export const onlineRegistrationPhoneError = "Enter a valid mobile number (e.g. +44 7700 900123, +353 87 123 4567, +61 412 345 678, or +1 416 555 0199).";
 
 export const bookingIdentitySchema = z.discriminatedUnion("kind", [
   z.object({
@@ -88,7 +88,7 @@ export function getOnlineBookingDateRange(clock = getAppointmentClock()) {
 }
 
 export function formatBookingDate(date: string) {
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat("en-GB", {
     weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
 }

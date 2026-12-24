@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import {
@@ -9,8 +10,8 @@ import {
   Lock,
   Sparkles,
   AlertCircle,
+  ArrowRight,
 } from "lucide-react";
-import { clinicProfile } from "@/lib/mockData";
 
 function LoginFormContent() {
   const searchParams = useSearchParams();
@@ -43,7 +44,7 @@ function LoginFormContent() {
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto overflow-hidden shrink-0">
             <Image
               src="/logo.png"
-              alt="Dentally Logo"
+              alt="Reline Dental Logo"
               width={56}
               height={56}
               className="w-full h-full object-contain"
@@ -51,10 +52,10 @@ function LoginFormContent() {
             />
           </div>
           <h1 className="font-bold text-2xl text-[#1E2D2B] tracking-tight">
-            Dentist Portal Sign In
+            Reline Dental Portal
           </h1>
           <p className="text-xs text-[#3D5450]">
-            {clinicProfile.name} • Private Solo Practice Operatory OS
+            AI-Native Dental Practice OS &amp; ChatGPT MCP
           </p>
         </div>
 
@@ -119,11 +120,25 @@ function LoginFormContent() {
             <span>Isolated Multi-Tenant Clinic Database</span>
           </div>
         </div>
+
+        <div className="pt-3 border-t border-[#DCE2DE] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[#3D5450]">New to Reline Dental?</span>
+          <Link
+            href="/#demo"
+            className="inline-flex items-center gap-1 font-semibold text-[#175B4B] hover:underline"
+          >
+            <span>Explore live ChatGPT demo</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       {/* Footer Note */}
       <p className="text-center text-[11px] text-[#3D5450] mt-4 font-mono">
-        Authorized dentists only • Dentally Clinic Platform
+        Reline Dental Clinic Platform &middot;{" "}
+        <Link href="/" className="underline hover:text-[#1E2D2B]">
+          Overview
+        </Link>
       </p>
     </div>
   );

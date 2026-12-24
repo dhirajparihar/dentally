@@ -1,9 +1,10 @@
 /**
- * Model Context Protocol (MCP) Tool Specifications for Dentally
+ * Model Context Protocol (MCP) Tool Specifications for Reline Dental
  * Strictly structured around Patients, Appointments, Fees & Payment History, and Daily Assistant.
  */
 
 import { maxVisitNoteLength } from "@/lib/visitNotes";
+import { PAYMENT_METHOD_OPTIONS, SUPPORTED_CURRENCIES } from "@/lib/currency";
 
 export interface McpToolDefinition {
   name: string;
@@ -310,9 +311,9 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         patientId: { type: "string", description: "Patient ID or name" },
         procedureName: { type: "string", description: "Name of the dental procedure or consultation" },
-        amount: { type: "number", description: "Gross fee amount in INR" },
+        amount: { type: "number", description: "Gross fee amount in clinic currency" },
         tooth: { type: "string", description: "Optional tooth number (e.g. '#46')" },
-        discount: { type: "number", description: "Optional discount amount in INR" },
+        discount: { type: "number", description: "Optional discount amount in clinic currency" },
         notes: { type: "string", description: "Optional procedure notes" },
       },
       required: ["patientId", "procedureName", "amount"],
@@ -348,15 +349,15 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "record_payment",
     category: "fee",
-    description: "Record a patient payment transaction (Cash, UPI, or Card).",
+    description: "Record a patient payment transaction (Card, Bank Transfer, Cash, Insurance, or UPI).",
     inputSchema: {
       type: "object",
       properties: {
         patientId: { type: "string", description: "Patient ID or name" },
-        amount: { type: "number", description: "Payment amount received in INR" },
-        paymentMethod: { type: "string", enum: ["UPI", "Cash", "Card"], description: "Payment method" },
+        amount: { type: "number", description: "Payment amount received in clinic currency" },
+        paymentMethod: { type: "string", enum: [...PAYMENT_METHOD_OPTIONS], description: "Payment method" },
         feeId: { type: "string", description: "Optional specific fee ID this payment settles" },
-        notes: { type: "string", description: "Optional note (e.g. Google Pay reference #)" },
+        notes: { type: "string", description: "Optional note (e.g. Card terminal reference #)" },
       },
       required: ["patientId", "amount", "paymentMethod"],
     },
@@ -364,12 +365,12 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "get_payment_history",
     category: "fee",
-    description: "View payment transactions with date, patient name, amount, payment method (UPI, Cash, Card) and receipt numbers.",
+    description: "View payment transactions with date, patient name, amount, payment method and receipt numbers.",
     inputSchema: {
       type: "object",
       properties: {
         date: { type: "string", description: "Filter by specific date (YYYY-MM-DD)" },
-        paymentMethod: { type: "string", enum: ["UPI", "Cash", "Card"] },
+        paymentMethod: { type: "string", enum: [...PAYMENT_METHOD_OPTIONS] },
       },
     },
   },
@@ -390,7 +391,7 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
       type: "object",
       properties: {
         feeId: { type: "string", description: "Fee entry ID" },
-        discountAmount: { type: "number", description: "Discount in INR" },
+        discountAmount: { type: "number", description: "Discount in clinic currency" },
         reason: { type: "string", description: "Reason for discount (e.g. 'Senior Citizen', 'Family Discount')" },
       },
       required: ["feeId", "discountAmount"],
@@ -411,7 +412,7 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "get_daily_collection",
     category: "fee",
-    description: "View daily fee collection total, broken down by payment method (UPI, Cash, Card).",
+    description: "View daily fee collection total, broken down by payment method.",
     inputSchema: {
       type: "object",
       properties: {
@@ -438,7 +439,7 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
       type: "object",
       properties: {
         patientId: { type: "string", description: "Patient ID" },
-        amount: { type: "number", description: "Refund amount in INR" },
+        amount: { type: "number", description: "Refund amount in clinic currency" },
         reason: { type: "string", description: "Reason for refund" },
       },
       required: ["patientId", "amount", "reason"],
@@ -515,7 +516,7 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "get_clinic_profile",
     category: "assistant",
-    description: "Retrieve current clinic branding, attending dentist credentials, DCI council reg, address, phone, and chairside UPI ID.",
+    description: "Retrieve current clinic branding, attending dentist credentials, registration number, currency, address, and phone.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -524,17 +525,18 @@ export const DENTALLY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "update_clinic_profile",
     category: "assistant",
-    description: "Update clinic details, attending dentist name, medical degrees, DCI registration number, phone, physical address, chairside UPI payment ID, or operatory chair slot duration.",
+    description: "Update clinic details, attending dentist name, qualifications, registration number, currency, phone, physical address, or operatory chair slot duration.",
     inputSchema: {
       type: "object",
       properties: {
-        name: { type: "string", description: "Clinic or dental studio name (e.g. Apex Multispeciality Dental Care)" },
-        dentistName: { type: "string", description: "Attending doctor's full name (e.g. Dr. Dhiraj Sharma)" },
-        qualification: { type: "string", description: "Degrees & specialization (e.g. BDS, MDS (Endodontics))" },
-        regNo: { type: "string", description: "State Dental Council / DCI registration number (e.g. DCI-MH-49210)" },
-        phone: { type: "string", description: "Clinic contact or WhatsApp line" },
+        name: { type: "string", description: "Clinic or dental practice name" },
+        dentistName: { type: "string", description: "Attending doctor's full name" },
+        qualification: { type: "string", description: "Degrees & specialization (e.g. BDS, MDS)" },
+        regNo: { type: "string", description: "Dental registration / license number (e.g. GDC, IDC, AHPRA, or provincial license)" },
+        currency: { type: "string", enum: [...SUPPORTED_CURRENCIES], description: "Clinic billing currency (GBP, EUR, AUD, CAD, USD, INR)" },
+        phone: { type: "string", description: "Clinic contact phone line" },
         address: { type: "string", description: "Physical clinic address" },
-        upiId: { type: "string", description: "Doctor's personal UPI ID for chairside payments & WhatsApp QR (e.g. drsharma@okaxis)" },
+        upiId: { type: "string", description: "Optional UPI ID (for INR clinics)" },
         slotDuration: { type: "number", description: "Default chair appointment duration in minutes (15, 30, 45, 60)" },
         workingHoursStart: { type: "string", description: "Daily operatory start time (e.g. 09:30 AM)" },
         workingHoursEnd: { type: "string", description: "Daily operatory end time (e.g. 08:00 PM)" },

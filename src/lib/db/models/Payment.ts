@@ -1,5 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 import { PaymentTransaction } from "@/lib/mockData";
+import { PAYMENT_METHOD_OPTIONS } from "@/lib/currency";
 
 const PaymentSchema = new Schema<PaymentTransaction>(
   {
@@ -13,8 +14,8 @@ const PaymentSchema = new Schema<PaymentTransaction>(
     amount: { type: Number, required: true },
     paymentMethod: {
       type: String,
-      enum: ["UPI", "Cash", "Card"],
-      default: "UPI",
+      enum: [...PAYMENT_METHOD_OPTIONS],
+      default: "Card",
     },
     notes: { type: String, default: "" },
     receiptNo: { type: String, required: true },

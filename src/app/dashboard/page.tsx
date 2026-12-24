@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  AlertCircle, ArrowRight, Calendar, Check, CheckCircle2, CreditCard, IndianRupee, Phone,
+  AlertCircle, ArrowRight, Banknote, Calendar, Check, CheckCircle2, CreditCard, Phone,
   Plus, QrCode, RefreshCw, Share2, User, X,
 } from "lucide-react";
 import { useClinic } from "@/context/ClinicContext";
+import { formatMoney, formatWhatsAppRecipient, getCurrencyConfig } from "@/lib/currency";
 import type { Appointment, Patient } from "@/lib/mockData";
 import {
   findAppointmentConflict,
@@ -38,18 +39,12 @@ const appointmentsUrl = "/dashboard/appointments";
 const feesUrl = "/dashboard/fees";
 const recallsUrl = "/dashboard/patients?sort=recall";
 const patientUrl = (id: string) => `/dashboard/patients/${encodeURIComponent(id)}`;
-const money = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
 const clinicDate = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
-  timeZone: "Asia/Kolkata",
+  timeZone: "UTC",
 });
 const appointmentStatusOrder: Record<Appointment["status"], number> = {
   scheduled: 0,
@@ -58,9 +53,8 @@ const appointmentStatusOrder: Record<Appointment["status"], number> = {
   completed: 3,
 };
 
-function whatsAppUrl(phone: string, message: string) {
-  const digits = phone.replace(/[^0-9]/g, "").replace(/^0+/, "");
-  const recipient = digits.length === 10 ? `91${digits}` : digits;
+function whatsAppUrl(phone: string, message: string, currency?: string | null) {
+  const recipient = formatWhatsAppRecipient(phone, currency);
   return `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
 }
 
@@ -133,11 +127,15 @@ export default function DashboardOverviewPage() {
     });
 
   // The Fees page and existing payment records use UTC dates.
+  const currencyConfig = getCurrencyConfig(clinicProfile.currency);
+  const formatAmount = (amount: number) => formatMoney(amount, clinicProfile.currency, { maximumFractionDigits: 2 });
   const paymentDate = now.toISOString().slice(0, 10);
   const todayPayments = payments.filter((payment) => payment.date === paymentDate && !payment.isRefund);
   const collectedToday = todayPayments.reduce((total, payment) => total + payment.amount, 0);
+  const cardToday = todayPayments.filter((p) => p.paymentMethod === "Card").reduce((sum, p) => sum + p.amount, 0);
   const upiToday = todayPayments.filter((p) => p.paymentMethod === "UPI").reduce((sum, p) => sum + p.amount, 0);
   const cashToday = todayPayments.filter((p) => p.paymentMethod === "Cash").reduce((sum, p) => sum + p.amount, 0);
+  const bankToday = todayPayments.filter((p) => p.paymentMethod === "Bank Transfer").reduce((sum, p) => sum + p.amount, 0);
   const patientsWithBalances = useMemo(
     () => getOutstandingPatientBalances(patients, fees, payments),
     [patients, fees, payments]
@@ -160,30 +158,37 @@ export default function DashboardOverviewPage() {
     { label: "Appointments", value: todayAppointments.length, icon: Calendar, href: appointmentsUrl, tone: "blue" },
     {
       label: "Collected Today",
-      value: money.format(collectedToday),
-      subtext: collectedToday > 0 ? `UPI ${money.format(upiToday)} · Cash ${money.format(cashToday)}` : undefined,
-      icon: IndianRupee,
+      value: formatAmount(collectedToday),
+      subtext:
+        collectedToday > 0
+          ? currencyConfig.supportsUpi
+            ? `UPI ${formatAmount(upiToday)} · Cash ${formatAmount(cashToday)}`
+            : `Card ${formatAmount(cardToday)} · Bank ${formatAmount(bankToday)} · Cash ${formatAmount(cashToday)}`
+          : undefined,
+      icon: Banknote,
       href: feesUrl,
       tone: "green",
     },
-    { label: "Outstanding", value: money.format(outstanding), icon: AlertCircle, href: feesUrl, tone: "rose" },
+    { label: "Outstanding", value: formatAmount(outstanding), icon: AlertCircle, href: feesUrl, tone: "rose" },
     { label: "Recalls Due", value: recallsDue.length, icon: RefreshCw, href: recallsUrl, tone: "teal" },
   ];
 
   const getReminderUrl = (appointment: Appointment) => {
     const message = `Hello ${appointment.patientName}, this is a reminder for your dental appointment today at ${appointment.time} (${appointment.procedure}) with ${clinicProfile.dentistName} at ${clinicProfile.name}.\n\nPlease let us know when you arrive. See you soon!`;
-    return whatsAppUrl(appointment.patientPhone, message);
+    return whatsAppUrl(appointment.patientPhone, message, clinicProfile.currency);
   };
 
   const getRecallUrl = (patient: Patient, dueDate: string) => {
     const message = `Hello ${patient.name}, greetings from ${clinicProfile.name}!\n\nDr. ${clinicProfile.dentistName} recommends a dental follow-up (due ${dueDate}). Would you like to book a visit? Reply here or call ${clinicProfile.phone}.`;
-    return whatsAppUrl(patient.phone, message);
+    return whatsAppUrl(patient.phone, message, clinicProfile.currency);
   };
 
   const getBalanceReminderUrl = (patient: Patient, balance: number) => {
-    const upiId = clinicProfile.upiId || "dentally@upi";
-    const message = `Hello ${patient.name}, greetings from ${clinicProfile.name}.\n\nYour account has an outstanding balance of ${money.format(balance)}. You can pay via UPI at ${upiId} or scan our QR code at your next visit.\n\n${clinicProfile.dentistName} · ${clinicProfile.phone}`;
-    return whatsAppUrl(patient.phone, message);
+    const paymentInfo = currencyConfig.supportsUpi && clinicProfile.upiId
+      ? `You can pay via UPI at ${clinicProfile.upiId} or at the clinic desk.`
+      : `Please settle at the clinic desk or contact ${clinicProfile.phone} for payment details.`;
+    const message = `Hello ${patient.name}, greetings from ${clinicProfile.name}.\n\nYour account has an outstanding balance of ${formatAmount(balance)}. ${paymentInfo}\n\n${clinicProfile.dentistName} · ${clinicProfile.phone}`;
+    return whatsAppUrl(patient.phone, message, clinicProfile.currency);
   };
 
   return (
@@ -242,7 +247,7 @@ export default function DashboardOverviewPage() {
               });
             }}
           >
-            <IndianRupee size={16} aria-hidden="true" />
+            <Banknote size={16} aria-hidden="true" />
             Record Payment
           </button>
         </div>
@@ -463,18 +468,20 @@ export default function DashboardOverviewPage() {
 
                     <div className="ml-auto flex shrink-0 items-center gap-2">
                       <p className="text-right">
-                        <span className="block text-sm font-bold tabular-nums text-rose-700">{money.format(balance)}</span>
+                        <span className="block text-sm font-bold tabular-nums text-rose-700">{formatAmount(balance)}</span>
                         <span className="block text-xs text-[#64748B]">Due</span>
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => openQr(balance, patient)}
-                        aria-label={`Open payment QR for ${patient.name}`}
-                        title="Open payment QR"
-                        className="inline-grid size-8 place-items-center rounded-full border border-[#8DC9D7] bg-[#EDF7FA] text-[#00738E] hover:bg-[#D8EEF3]"
-                      >
-                        <QrCode size={15} aria-hidden="true" />
-                      </button>
+                      {currencyConfig.supportsUpi && (
+                        <button
+                          type="button"
+                          onClick={() => openQr(balance, patient)}
+                          aria-label={`Open payment QR for ${patient.name}`}
+                          title="Open payment QR"
+                          className="inline-grid size-8 place-items-center rounded-full border border-[#8DC9D7] bg-[#EDF7FA] text-[#00738E] hover:bg-[#D8EEF3]"
+                        >
+                          <QrCode size={15} aria-hidden="true" />
+                        </button>
+                      )}
                       <a
                         href={getBalanceReminderUrl(patient, balance)}
                         target="_blank"
@@ -562,7 +569,7 @@ export default function DashboardOverviewPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                    `upi://pay?pa=${clinicProfile.upiId || "dentally@upi"}&pn=${encodeURIComponent(
+                    `upi://pay?pa=${clinicProfile.upiId || ""}&pn=${encodeURIComponent(
                       clinicProfile.name
                     )}&am=${qrAmount}&cu=INR`
                   )}`}
@@ -597,11 +604,13 @@ export default function DashboardOverviewPage() {
                 </div>
               )}
               <div className="text-2xl font-bold font-mono tracking-tight text-[#111C3A] pt-1">
-                ₹{qrAmount.toLocaleString("en-IN")}
+                {formatAmount(qrAmount)}
               </div>
-              <span className="text-[10px] font-mono text-[#8291A7] block">
-                UPI ID: {clinicProfile.upiId || "dentally@upi"}
-              </span>
+              {clinicProfile.upiId && (
+                <span className="text-[10px] font-mono text-[#8291A7] block">
+                  UPI ID: {clinicProfile.upiId}
+                </span>
+              )}
             </div>
 
             {qrRecordedSuccess ? (

@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/repository";
 import { findAppointmentConflict, getAppointmentClock, getClinicAppointmentSlots, isFutureAppointment, shiftAppointmentDate } from "@/lib/appointmentTime";
 import { getPatientPhoneQuery } from "@/lib/patientSearch";
+import { formatMoney, getDefaultPaymentMethod, normalizeCurrency } from "@/lib/currency";
 import { patientSchema, visitNoteSchema, visitNoteTargetSchema, visitNoteUpdateSchema } from "@/lib/validations/clinic";
 import { getVisitNoteAppointmentId, getVisitNotes } from "@/lib/visitNotes";
 import { bookPatientAppointment } from "@/lib/bookPatientAppointment";
@@ -460,9 +461,12 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       feesState.unshift(newFee);
       await saveFee(newFee, email);
 
+      const currency = normalizeCurrency(clinicProfile.currency);
+
       return {
         success: true,
-        message: `Fee of ₹${net} charged to ${patient.name} for ${args.procedureName}.`,
+        message: `Fee of ${formatMoney(net, currency)} charged to ${patient.name} for ${args.procedureName}.`,
+        currency,
         fee: newFee,
       };
     }
@@ -532,10 +536,12 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       }
 
       const bal = calculatePatientBalance(patient._id);
+      const currency = normalizeCurrency(clinicProfile.currency);
 
       return {
         success: true,
-        message: `Recorded payment of ₹${amountPaid} via ${payment.paymentMethod} from ${patient.name}.`,
+        message: `Recorded payment of ${formatMoney(amountPaid, currency)} via ${payment.paymentMethod} from ${patient.name}.`,
+        currency,
         receiptNo: receiptNumber,
         remainingPatientBalance: bal.outstandingBalance,
         payment,
@@ -565,8 +571,9 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       }, 0);
 
       return {
+        currency: normalizeCurrency(clinicProfile.currency),
         totalPendingFeeEntries: pending.length,
-        totalPendingAmountINR: totalPending,
+        totalPendingAmount: totalPending,
         pendingFees: pending,
       };
     }
@@ -580,9 +587,12 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       fee.netAmount = Math.max(0, fee.amount - discountVal);
       if (args.reason) fee.notes = `${fee.notes || ""} [Discount: ${args.reason}]`.trim();
 
+      const currency = normalizeCurrency(clinicProfile.currency);
+
       return {
         success: true,
-        message: `Applied discount of ₹${discountVal}. New net amount is ₹${fee.netAmount}.`,
+        message: `Applied discount of ${formatMoney(discountVal, currency)}. New net amount is ${formatMoney(fee.netAmount, currency)}.`,
+        currency,
         fee,
       };
     }
@@ -609,7 +619,8 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
         dentist: clinicProfile.dentistName,
         patientName: payment.patientName,
         phone: patient ? patient.phone : "",
-        amountPaidINR: payment.amount,
+        currency: normalizeCurrency(clinicProfile.currency),
+        amountPaid: payment.amount,
         paymentMethod: payment.paymentMethod,
         transactionNote: payment.notes,
         authorizedSignature: clinicProfile.dentistName,
@@ -620,26 +631,18 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       const targetDate = args.date || todayStr;
       const daysPayments = paymentsState.filter((p) => p.date === targetDate && !p.isRefund);
 
-      const upiTotal = daysPayments
-        .filter((p) => p.paymentMethod === "UPI")
-        .reduce((sum, p) => sum + p.amount, 0);
-      const cashTotal = daysPayments
-        .filter((p) => p.paymentMethod === "Cash")
-        .reduce((sum, p) => sum + p.amount, 0);
-      const cardTotal = daysPayments
-        .filter((p) => p.paymentMethod === "Card")
-        .reduce((sum, p) => sum + p.amount, 0);
-
-      const totalCollection = upiTotal + cashTotal + cardTotal;
+      const breakdownByMethod: Record<string, number> = {};
+      let totalCollection = 0;
+      for (const payment of daysPayments) {
+        totalCollection += payment.amount;
+        breakdownByMethod[payment.paymentMethod] = (breakdownByMethod[payment.paymentMethod] || 0) + payment.amount;
+      }
 
       return {
         date: targetDate,
-        totalCollectionINR: totalCollection,
-        breakdownByMethod: {
-          UPI: upiTotal,
-          Cash: cashTotal,
-          Card: cardTotal,
-        },
+        currency: normalizeCurrency(clinicProfile.currency),
+        totalCollection,
+        breakdownByMethod,
         transactionsCount: daysPayments.length,
         transactions: daysPayments,
       };
@@ -649,18 +652,18 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       const monthPrefix = args.month || todayStr.slice(0, 7); // e.g. "2026-11"
       const monthsPayments = paymentsState.filter((p) => p.date.startsWith(monthPrefix) && !p.isRefund);
 
-      const upi = monthsPayments.filter((p) => p.paymentMethod === "UPI").reduce((s, p) => s + p.amount, 0);
-      const cash = monthsPayments.filter((p) => p.paymentMethod === "Cash").reduce((s, p) => s + p.amount, 0);
-      const card = monthsPayments.filter((p) => p.paymentMethod === "Card").reduce((s, p) => s + p.amount, 0);
+      const breakdownByMethod: Record<string, number> = {};
+      let totalMonthlyCollection = 0;
+      for (const payment of monthsPayments) {
+        totalMonthlyCollection += payment.amount;
+        breakdownByMethod[payment.paymentMethod] = (breakdownByMethod[payment.paymentMethod] || 0) + payment.amount;
+      }
 
       return {
         month: monthPrefix,
-        totalMonthlyCollectionINR: upi + cash + card,
-        breakdownByMethod: {
-          UPI: upi,
-          Cash: cash,
-          Card: card,
-        },
+        currency: normalizeCurrency(clinicProfile.currency),
+        totalMonthlyCollection,
+        breakdownByMethod,
         totalTransactions: monthsPayments.length,
       };
     }
@@ -670,6 +673,7 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       if (!patient) return { error: `Patient '${args.patientId}' not found.` };
 
       const refundAmount = Number(args.amount);
+      const currency = normalizeCurrency(clinicProfile.currency);
       const refundRecord: PaymentTransaction = {
         _id: `ref_${Date.now()}`,
         patientId: patient._id,
@@ -677,7 +681,7 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
         date: todayStr,
         time: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
         amount: refundAmount,
-        paymentMethod: "UPI",
+        paymentMethod: getDefaultPaymentMethod(currency),
         notes: `REFUND: ${args.reason}`,
         receiptNo: `REF-${Date.now().toString().slice(-4)}`,
         isRefund: true,
@@ -688,7 +692,8 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
 
       return {
         success: true,
-        message: `Refund of ₹${refundAmount} recorded for ${patient.name}. Reason: ${args.reason}`,
+        message: `Refund of ${formatMoney(refundAmount, currency)} recorded for ${patient.name}. Reason: ${args.reason}`,
+        currency,
         refundRecord,
       };
     }
@@ -710,10 +715,11 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       return {
         date: targetDate,
         dentist: clinicProfile.dentistName,
+        currency: normalizeCurrency(clinicProfile.currency),
         totalAppointmentsToday: todaysAppointments.length,
         scheduledCount: scheduledToday,
         completedCount: completedToday,
-        todayCollectionINR: totalCollected,
+        todayCollection: totalCollected,
         patientsDueForFollowUp: followUpsDue,
         appointments: todaysAppointments.map((a) => ({
           time: a.time,
@@ -800,9 +806,10 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
         lastVisit: patient.lastVisit,
         followUpDue: patient.followUpDue,
         balanceSummary: {
-          totalBilledINR: bal.totalBilled,
-          totalPaidINR: bal.totalPaid,
-          outstandingBalanceINR: bal.outstandingBalance,
+          currency: normalizeCurrency(clinicProfile.currency),
+          totalBilled: bal.totalBilled,
+          totalPaid: bal.totalPaid,
+          outstandingBalance: bal.outstandingBalance,
         },
         upcomingAppointments: upcoming,
         recentNotes: getLinkedNotes(patient).slice(0, 2),
@@ -822,10 +829,11 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
       return {
         month: monthPrefix,
         dentist: clinicProfile.dentistName,
+        currency: normalizeCurrency(clinicProfile.currency),
         totalAppointments: monthlyAppts.length,
         completedAppointments: completed,
         missedAppointments: missed,
-        totalMonthlyRevenueINR: totalCollection,
+        totalMonthlyRevenue: totalCollection,
         totalActivePatients: patientsState.length,
       };
     }
@@ -846,6 +854,7 @@ export async function executeMcpTool(name: string, args: any, dentistEmail?: str
         "regNo",
         "phone",
         "address",
+        "currency",
         "upiId",
         "slotDuration",
         "workingHoursStart",

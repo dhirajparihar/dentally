@@ -18,6 +18,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { useClinic } from "@/context/ClinicContext";
+import { CURRENCY_CONFIGS, DEFAULT_CURRENCY, SUPPORTED_CURRENCIES, getCurrencyConfig, type ClinicCurrency } from "@/lib/currency";
 import { AppointmentTreatmentsSettings } from "@/components/dashboard/AppointmentTreatmentsSettings";
 import { ClinicScheduleSettings } from "@/components/dashboard/ClinicScheduleSettings";
 import { OnlineBookingSettings } from "@/components/dashboard/OnlineBookingSettings";
@@ -28,20 +29,21 @@ export default function ClinicSettingsPage() {
   const { clinicProfile, updateClinicProfile, loading, userEmail } = useClinic();
 
   const [form, setForm] = useState({
-    name: clinicProfile?.name || "Dentally Clinic",
+    name: clinicProfile?.name || "Reline Dental Clinic",
     dentistName: clinicProfile?.dentistName || "Doctor",
-    qualification: clinicProfile?.qualification || "BDS, MDS",
-    regNo: clinicProfile?.regNo ?? "DCI-ONLINE",
-    phone: clinicProfile?.phone || "+91 98200 11223",
+    qualification: clinicProfile?.qualification || "BDS",
+    regNo: clinicProfile?.regNo ?? "",
+    phone: clinicProfile?.phone || "+44 20 7946 0958",
     email: userEmail || clinicProfile?.email || "",
-    address: clinicProfile?.address || "Dental Operatory",
-    upiId: clinicProfile?.upiId || "dentally@upi",
+    address: clinicProfile?.address || "Dental Practice",
+    currency: (clinicProfile?.currency || DEFAULT_CURRENCY) as ClinicCurrency,
+    upiId: clinicProfile?.upiId ?? "",
     slotDuration: clinicProfile?.slotDuration || 30,
-    workingHoursStart: clinicProfile?.workingHoursStart || "09:30 AM",
-    workingHoursEnd: clinicProfile?.workingHoursEnd || "08:00 PM",
+    workingHoursStart: clinicProfile?.workingHoursStart || "09:00 AM",
+    workingHoursEnd: clinicProfile?.workingHoursEnd || "06:00 PM",
     receiptFooter:
       clinicProfile?.receiptFooter ||
-      "Thank you for trusting us with your dental care! For emergencies, contact our clinic.",
+      "Thank you for trusting us with your dental care! For emergencies, please contact our practice.",
   });
 
   const formRef = useRef(form);
@@ -57,20 +59,21 @@ export default function ClinicSettingsPage() {
     if (!loading && clinicProfile) {
       if (!isInitialLoadedRef.current) {
         const initial = {
-          name: clinicProfile.name || "Dentally Clinic",
+          name: clinicProfile.name || "Reline Dental Clinic",
           dentistName: clinicProfile.dentistName || "Doctor",
-          qualification: clinicProfile.qualification || "BDS, MDS",
-          regNo: clinicProfile.regNo ?? "DCI-ONLINE",
-          phone: clinicProfile.phone || "+91 98200 11223",
+          qualification: clinicProfile.qualification || "BDS",
+          regNo: clinicProfile.regNo ?? "",
+          phone: clinicProfile.phone || "+44 20 7946 0958",
           email: userEmail || clinicProfile.email || "",
-          address: clinicProfile.address || "Dental Operatory",
-          upiId: clinicProfile.upiId || "dentally@upi",
+          address: clinicProfile.address || "Dental Practice",
+          currency: (clinicProfile.currency || DEFAULT_CURRENCY) as ClinicCurrency,
+          upiId: clinicProfile.upiId ?? "",
           slotDuration: clinicProfile.slotDuration || 30,
-          workingHoursStart: clinicProfile.workingHoursStart || "09:30 AM",
-          workingHoursEnd: clinicProfile.workingHoursEnd || "08:00 PM",
+          workingHoursStart: clinicProfile.workingHoursStart || "09:00 AM",
+          workingHoursEnd: clinicProfile.workingHoursEnd || "06:00 PM",
           receiptFooter:
             clinicProfile.receiptFooter ||
-            "Thank you for trusting us with your dental care! For emergencies, contact our clinic.",
+            "Thank you for trusting us with your dental care! For emergencies, please contact our practice.",
         };
         setForm(initial);
         lastSavedJsonRef.current = JSON.stringify(initial);
@@ -134,6 +137,8 @@ export default function ClinicSettingsPage() {
     };
   }, []);
 
+  const currencyConfig = getCurrencyConfig(form.currency);
+
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -159,7 +164,7 @@ export default function ClinicSettingsPage() {
               Clinic Profile & Settings
             </h2>
             <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-              Manage your clinic branding, doctor credentials, and chairside UPI billing.
+              Manage your practice branding, doctor credentials, currency, and billing preferences.
             </p>
           </div>
         </div>
@@ -222,7 +227,7 @@ export default function ClinicSettingsPage() {
 
               <div>
                 <label htmlFor="clinic-settings-clinic-phone-whatsapp-line" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
-                  Clinic Phone / WhatsApp Line <span className="text-rose-500">*</span>
+                  Clinic Phone Line <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-[#8291A7] absolute left-3.5 top-3" />
@@ -232,13 +237,33 @@ export default function ClinicSettingsPage() {
                     value={form.phone}
                     onChange={(e) => updateField("phone", e.target.value)}
                     onBlur={handleBlur}
-                    placeholder="+91 98200 11223"
+                    placeholder={currencyConfig.phonePlaceholder}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] focus:ring-2 focus:ring-[#0089A8]/20 outline-hidden text-sm transition-all"
                   />
                 </div>
               </div>
 
               <div>
+                <label htmlFor="clinic-settings-currency" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
+                  Region &amp; Currency <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  id="clinic-settings-currency"
+                  value={form.currency}
+                  onChange={(e) => {
+                    const nextCurrency = e.target.value as ClinicCurrency;
+                    updateField("currency", nextCurrency);
+                    executeSave({ ...form, currency: nextCurrency });
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] outline-hidden text-xs font-semibold bg-white cursor-pointer"
+                >
+                  {SUPPORTED_CURRENCIES.map((code) => (
+                    <option key={code} value={code}>{CURRENCY_CONFIGS[code].label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
                 <label htmlFor="clinic-settings-account-email" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
                   Account Email
                 </label>
@@ -266,7 +291,7 @@ export default function ClinicSettingsPage() {
                     value={form.address}
                     onChange={(e) => updateField("address", e.target.value)}
                     onBlur={handleBlur}
-                    placeholder="e.g. 102 Crystal Plaza, Opp. Metro Station, Andheri West, Mumbai - 400053"
+                    placeholder="e.g. 42 High Street, Kensington, London W8 4PT"
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] focus:ring-2 focus:ring-[#0089A8]/20 outline-hidden text-sm transition-all"
                   />
                 </div>
@@ -317,7 +342,7 @@ export default function ClinicSettingsPage() {
 
               <div className="sm:col-span-2">
                 <label htmlFor="clinic-settings-state-dental-council-dci-reg-number" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
-                  State Dental Council / DCI Reg Number <span className="font-normal">(optional)</span>
+                  {currencyConfig.regLabel} <span className="font-normal">(optional)</span>
                 </label>
                 <div className="relative">
                   <ShieldCheck className="w-4 h-4 text-[#8291A7] absolute left-3.5 top-3" />
@@ -326,7 +351,7 @@ export default function ClinicSettingsPage() {
                     value={form.regNo}
                     onChange={(e) => updateField("regNo", e.target.value)}
                     onBlur={handleBlur}
-                    placeholder="e.g. DCI-MH-49210"
+                    placeholder={currencyConfig.regPlaceholder}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] focus:ring-2 focus:ring-[#0089A8]/20 outline-hidden text-sm transition-all font-mono"
                   />
                 </div>
@@ -334,36 +359,37 @@ export default function ClinicSettingsPage() {
             </div>
           </div>
 
-          {/* Section 3: Chairside Billing & Operatory Timing */}
+          {/* Section 3: Billing & Operatory Timing */}
           <div className="bg-white p-6 sm:p-7 rounded-[22px] border border-[#E4E9F0] shadow-xs space-y-5">
             <div className="flex items-center gap-2.5 pb-3 border-b border-[#E4E9F0]">
               <QrCode className="w-4 h-4 text-[#0089A8]" />
-              <h3 className="font-bold text-base text-[#111C3A]">Chairside UPI & Operatory Settings</h3>
+              <h3 className="font-bold text-base text-[#111C3A]">Billing &amp; Operatory Settings</h3>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
-                <label htmlFor="clinic-settings-doctor-clinic-upi-id" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
-                  Doctor / Clinic UPI ID <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <span className="text-xs font-mono font-bold text-[#0089A8] absolute left-3.5 top-3">
-                    UPI
-                  </span>
-                  <input id="clinic-settings-doctor-clinic-upi-id"
-                    type="text"
-                    required
-                    value={form.upiId}
-                    onChange={(e) => updateField("upiId", e.target.value)}
-                    onBlur={handleBlur}
-                    placeholder="e.g. drsharma@okaxis or 9820011223@paytm"
-                    className="w-full pl-12 pr-3.5 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] focus:ring-2 focus:ring-[#0089A8]/20 outline-hidden text-sm font-mono transition-all"
-                  />
+              {currencyConfig.supportsUpi && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="clinic-settings-doctor-clinic-upi-id" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
+                    Doctor / Clinic UPI ID
+                  </label>
+                  <div className="relative">
+                    <span className="text-xs font-mono font-bold text-[#0089A8] absolute left-3.5 top-3">
+                      UPI
+                    </span>
+                    <input id="clinic-settings-doctor-clinic-upi-id"
+                      type="text"
+                      value={form.upiId}
+                      onChange={(e) => updateField("upiId", e.target.value)}
+                      onBlur={handleBlur}
+                      placeholder="e.g. drsharma@okaxis"
+                      className="w-full pl-12 pr-3.5 py-2.5 rounded-xl border border-[#E4E9F0] focus:border-[#0089A8] focus:ring-2 focus:ring-[#0089A8]/20 outline-hidden text-sm font-mono transition-all"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#8291A7] mt-1">
+                    Used for chairside QR code scanning and balance reminders.
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#8291A7] mt-1">
-                  Used for chairside QR code scanning and WhatsApp balance links.
-                </p>
-              </div>
+              )}
 
               <div>
                 <label htmlFor="clinic-settings-default-chair-slot-duration" className="block text-xs font-semibold text-[#111C3A] mb-1.5">
@@ -463,17 +489,19 @@ export default function ClinicSettingsPage() {
                   {form.address || "Clinic Address"}
                 </p>
                 <p className="text-[11px] font-mono text-[#64748B]">
-                  Phone: {form.phone || "+91 Phone"}
+                  Phone: {form.phone || currencyConfig.phonePlaceholder}
                 </p>
               </div>
 
-              {/* UPI Billing Indicator */}
+              {/* Billing Indicator */}
               <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200/60 flex items-center justify-between text-[11px]">
                 <div className="flex items-center gap-1.5 text-emerald-800 font-medium">
                   <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Chairside UPI ID:</span>
+                  <span>{currencyConfig.supportsUpi && form.upiId ? "Chairside UPI ID:" : "Billing Currency:"}</span>
                 </div>
-                <span className="font-mono font-bold text-emerald-900">{form.upiId || "upi@bank"}</span>
+                <span className="font-mono font-bold text-emerald-900">
+                  {currencyConfig.supportsUpi && form.upiId ? form.upiId : currencyConfig.shortLabel}
+                </span>
               </div>
 
               {/* Receipt Footer Note */}
