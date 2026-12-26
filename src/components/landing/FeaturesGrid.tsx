@@ -3,21 +3,21 @@ import { CalendarDays, Check, CreditCard, UsersRound } from "lucide-react";
 const features = [
   {
     icon: UsersRound,
-    title: "Patient records & AI clinical notes",
-    description: "See the patient’s history before the visit and capture structured clinical notes linked to each appointment via the dashboard or ChatGPT.",
-    capabilities: ["Visit-linked AI clinical notes", "Allergy and medical alerts"],
+    title: "Patient records",
+    description: "See the patient’s history before the visit and keep clinical notes with the appointment they belong to.",
+    capabilities: ["Visit history and clinical notes", "Allergy and medical alerts"],
   },
   {
     icon: CalendarDays,
-    title: "Online booking & recalls",
-    description: "Share a private patient booking link, prevent double-bookings automatically, and track patients due for follow-up.",
-    capabilities: ["24/7 patient self-booking portal", "Scheduling with conflict & closed-day checks"],
+    title: "Appointments & recalls",
+    description: "Book visits, find available slots, and see which patients are due for follow-up.",
+    capabilities: ["Scheduling with a conflict check", "WhatsApp appointment reminders"],
   },
   {
     icon: CreditCard,
-    title: "Multi-currency fees & collections",
-    description: "Record card, bank transfer, cash, and insurance payments in GBP, EUR, AUD, CAD, USD, or INR with itemized receipts.",
-    capabilities: ["GBP, EUR, AUD, CAD, USD & INR support", "Itemized invoices and balance reminders"],
+    title: "Fees & collections",
+    description: "Record payments, check outstanding balances, and see what your clinic collected at the end of the day.",
+    capabilities: ["UPI, cash, and card payment records", "Itemized receipts and balance reminders"],
   },
 ];
 

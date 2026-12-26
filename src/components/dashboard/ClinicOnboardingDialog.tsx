@@ -4,7 +4,6 @@ import { type FormEvent, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { flattenError } from "zod";
 import { clinicOnboardingSchema, type ClinicOnboardingErrors, type ClinicOnboardingInput } from "@/lib/clinicOnboarding";
-import { CURRENCY_CONFIGS, DEFAULT_CURRENCY, SUPPORTED_CURRENCIES, getCurrencyConfig, type ClinicCurrency } from "@/lib/currency";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 
 const inputClass = "w-full rounded-xl border border-[#E4E9F0] bg-[#FAFBFC] px-3 py-2 text-sm aria-[invalid=true]:border-rose-500";
@@ -16,9 +15,8 @@ export function ClinicOnboardingDialog({ email, doctorName, onComplete }: {
   onComplete: () => Promise<boolean>;
 }) {
   const [details, setDetails] = useState<ClinicOnboardingInput>({
-    name: "", phone: "", address: "", dentistName: doctorName, qualification: "", regNo: "", currency: DEFAULT_CURRENCY,
+    name: "", phone: "", address: "", dentistName: doctorName, qualification: "", regNo: "",
   });
-  const currencyConfig = getCurrencyConfig(details.currency);
   const [fieldErrors, setFieldErrors] = useState<ClinicOnboardingErrors>({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -61,14 +59,14 @@ export function ClinicOnboardingDialog({ email, doctorName, onComplete }: {
       if (!(await onComplete())) throw new Error("Clinic setup was saved, but we couldn’t reload your clinic. Please try again.");
     } catch (err) {
       setError(err instanceof Error && !(err instanceof TypeError)
-        ? err.message : "Could not connect to Reline Dental. Your details are still here. Please try again.");
+        ? err.message : "Could not connect to Dentally. Your details are still here. Please try again.");
     } finally {
       submitting.current = false;
       setSaving(false);
     }
   };
 
-  const field = (name: Exclude<keyof ClinicOnboardingInput, "currency">, label: string, type = "text", autoComplete?: string, placeholder?: string) => {
+  const field = (name: keyof ClinicOnboardingInput, label: string, type = "text", autoComplete?: string) => {
     const id = `clinic-setup-${name}`;
     const message = fieldErrors[name]?.[0];
     const required = name !== "regNo";
@@ -83,7 +81,6 @@ export function ClinicOnboardingDialog({ email, doctorName, onComplete }: {
           name={name}
           type={type}
           autoComplete={autoComplete}
-          placeholder={placeholder}
           required={required}
           className={inputClass}
           value={details[name]}
@@ -111,23 +108,9 @@ export function ClinicOnboardingDialog({ email, doctorName, onComplete }: {
             <fieldset disabled={saving} className="min-w-0">
               <legend className="mb-3 text-sm font-bold">Clinic Information</legend>
               <div className="workspace-form-grid">
-                {field("name", "Clinic / Dental Practice Name", "text", "organization")}
-                {field("phone", "Clinic Phone Line", "tel", "tel", currencyConfig.phonePlaceholder)}
-                <div>
-                  <label htmlFor="clinic-setup-currency" className={labelClass}>Country &amp; Billing Currency</label>
-                  <select
-                    id="clinic-setup-currency"
-                    name="currency"
-                    value={details.currency ?? DEFAULT_CURRENCY}
-                    onChange={(event) => setDetails({ ...details, currency: event.target.value as ClinicCurrency })}
-                    className={inputClass}
-                  >
-                    {SUPPORTED_CURRENCIES.map((code) => (
-                      <option key={code} value={code}>{CURRENCY_CONFIGS[code].label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
+                {field("name", "Clinic / Dental Studio Name", "text", "organization")}
+                {field("phone", "Clinic Phone / WhatsApp Line", "tel", "tel")}
+                <div className="sm:col-span-2">
                   <label htmlFor="clinic-setup-email" className={labelClass}>Account Email</label>
                   <input id="clinic-setup-email" type="email" autoComplete="email" readOnly value={email} className={`${inputClass} text-[#52627A]`} />
                 </div>
@@ -139,7 +122,7 @@ export function ClinicOnboardingDialog({ email, doctorName, onComplete }: {
               <div className="workspace-form-grid">
                 {field("dentistName", "Doctor Name", "text", "name")}
                 {field("qualification", "Degree & Specialization")}
-                <div className="sm:col-span-2">{field("regNo", currencyConfig.regLabel, "text", undefined, currencyConfig.regPlaceholder)}</div>
+                <div className="sm:col-span-2">{field("regNo", "State Dental Council / DCI Registration Number")}</div>
               </div>
             </fieldset>
           </div>

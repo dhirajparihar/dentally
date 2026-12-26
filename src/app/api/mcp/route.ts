@@ -71,10 +71,10 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(
     {
-      name: "reline-dental-mcp-server",
+      name: "dentally-mcp-server",
       version: "1.0.0",
       protocolVersion: "2024-11-05",
-      description: "Reline Dental AI Model Context Protocol endpoint for ChatGPT & Claude",
+      description: "Dentally AI Model Context Protocol endpoint for ChatGPT & Claude",
       clinic: clinicProfile.name,
       attendingDentist: isAuthorized ? email : "Unauthorized",
       authenticated: isAuthorized,
@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
         result: {
           protocolVersion: "2024-11-05",
           serverInfo: {
-            name: "reline-dental-mcp-server",
+            name: "dentally-mcp-server",
             version: "1.0.0",
             dentistEmail: email,
             authenticated: isAuthorized,

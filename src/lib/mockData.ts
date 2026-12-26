@@ -4,7 +4,6 @@
 
 import { defaultAppointmentTreatments, type AppointmentTreatment } from "@/lib/appointmentTreatments";
 import type { ClinicDateSchedule } from "@/lib/appointmentTime";
-import { DEFAULT_CURRENCY, type ClinicCurrency, type ClinicPaymentMethod } from "@/lib/currency";
 
 export interface Patient {
   _id: string;
@@ -76,7 +75,7 @@ export interface PaymentTransaction {
   date: string; // YYYY-MM-DD
   time: string;
   amount: number;
-  paymentMethod: ClinicPaymentMethod;
+  paymentMethod: "UPI" | "Cash" | "Card";
   notes?: string;
   receiptNo: string;
   isRefund?: boolean;
@@ -90,7 +89,6 @@ export interface ClinicProfile {
   email: string;
   phone: string;
   address: string;
-  currency?: ClinicCurrency;
   upiId: string;
   slotDuration: number;
   workingHoursStart: string;
@@ -111,20 +109,19 @@ export interface ClinicProfile {
 }
 
 export const clinicProfile: ClinicProfile = {
-  name: "Reline Dental Clinic",
+  name: "Dentally Clinic",
   dentistName: "Doctor",
-  qualification: "BDS",
-  regNo: "",
-  email: "clinic@reline.me",
-  phone: "+44 20 7946 0958",
-  address: "Dental Practice",
-  currency: DEFAULT_CURRENCY,
-  upiId: "",
+  qualification: "BDS, MDS",
+  regNo: "DCI-ONLINE",
+  email: "clinic@dentally.reline.me",
+  phone: "+91 98200 11223",
+  address: "Dental Operatory",
+  upiId: "dentally@upi",
   slotDuration: 30,
-  workingHoursStart: "09:00 AM",
-  workingHoursEnd: "06:00 PM",
+  workingHoursStart: "09:30 AM",
+  workingHoursEnd: "08:00 PM",
   appointmentTreatments: [...defaultAppointmentTreatments],
-  receiptFooter: "Thank you for visiting our practice! For dental emergencies, please contact the clinic.",
+  receiptFooter: "Thank you for trusting us with your dental care! For emergencies, contact our clinic.",
   mcpServerUrl: "https://dentally.reline.me/api/mcp",
 };
 

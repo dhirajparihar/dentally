@@ -2,14 +2,12 @@
 
 import { useId } from "react";
 import type { AppointmentTreatment } from "@/lib/appointmentTreatments";
-import { formatMoney } from "@/lib/currency";
 
 const fieldClass = "w-full rounded-xl border border-[#E4E9F0] bg-[#FAFBFC] p-2.5 outline-none focus:border-[#0089A8]";
 
-export function FeeProcedurePicker({ treatments, value, currency, onChange }: {
+export function FeeProcedurePicker({ treatments, value, onChange }: {
   treatments: readonly AppointmentTreatment[];
   value: string;
-  currency?: string;
   onChange: (procedureName: string, suggestedAmount: string) => void;
 }) {
   const id = useId();
@@ -30,7 +28,7 @@ export function FeeProcedurePicker({ treatments, value, currency, onChange }: {
         <option value="" disabled>Select a procedure</option>
         {treatments.map(({ name, charge }) => (
           <option key={name} value={name}>
-            {name}{charge == null ? "" : ` (${formatMoney(charge, currency)})`}
+            {name}{charge == null ? "" : ` (₹${charge.toLocaleString("en-IN")})`}
           </option>
         ))}
       </select>

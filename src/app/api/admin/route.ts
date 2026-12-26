@@ -119,12 +119,11 @@ export async function POST(request: NextRequest) {
 
       await ClinicProfileModel.create({
         dentistEmail: normalizedEmail,
-        name: clinicName?.trim() || "Reline Dental Clinic",
+        name: clinicName?.trim() || "Dentally Dental Clinic",
         dentistName: doctorName?.trim() || "Doctor",
-        phone: body.phone?.trim() || "+44 20 7946 0958",
+        phone: body.phone?.trim() || "+91 98200 11223",
         email: normalizedEmail,
-        address: body.address?.trim() || "Dental Practice",
-        currency: body.currency || "GBP",
+        address: body.address?.trim() || "Dental Operatory",
         status: "active",
         isActive: true,
       });

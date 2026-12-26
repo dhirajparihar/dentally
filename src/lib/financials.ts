@@ -1,5 +1,4 @@
 import { FeeItem, PaymentTransaction, Patient } from "@/lib/mockData";
-import { formatMoney } from "@/lib/currency";
 
 export interface PatientFinancialSummary {
   gross: number;
@@ -162,17 +161,14 @@ export function buildPatientBalanceMap(
 }
 
 /**
- * Clinic-aware currency formatter (defaults to GBP).
- */
-export function formatCurrency(amount: number, currency?: string | null): string {
-  return formatMoney(amount, currency);
-}
-
-/**
- * Legacy helper preserved for backwards compatibility.
+ * Standard Indian Rupee currency formatter.
  */
 export function formatINR(amount: number): string {
-  return formatMoney(amount, "INR");
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
 }
 
 export function getOutstandingPatientBalances(patients: Patient[], fees: FeeItem[], payments: PaymentTransaction[]) {

@@ -35,7 +35,7 @@ export function Navbar() {
       <div className="landing-container flex min-h-16 items-center justify-between gap-3 md:grid md:min-h-[4.75rem] md:grid-cols-[1fr_auto_1fr]">
         <Link href="/" className="inline-flex w-fit shrink-0 items-center gap-2.5 text-xl font-bold tracking-[-0.045em] sm:text-2xl">
           <Image src="/logo.png" alt="" width={34} height={34} priority />
-          Reline Dental
+          Dentally
         </Link>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm font-semibold text-dental-slate md:flex lg:gap-9">

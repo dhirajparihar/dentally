@@ -1,11 +1,9 @@
-import { formatMoney } from "@/lib/currency";
-
-export function formatAdminMoney(val: number, currency?: string | null): string {
-  return formatMoney(val, currency);
-}
-
 export function formatInr(val: number): string {
-  return formatMoney(val, "INR");
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(val || 0);
 }
 
 export function formatAdminDate(value: string | null | undefined): string {

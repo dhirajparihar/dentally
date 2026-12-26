@@ -251,7 +251,7 @@ export function PatientBooking({ clinic, code }: { clinic: PublicBookingClinic; 
                       Mobile number
                       <input name="phone" type="tel" autoComplete="tel" required maxLength={25} value={details.phone} onChange={(event) => setDetails({ ...details, phone: event.target.value })} className={fieldClass} aria-invalid={invalidField === "phone"} aria-describedby={invalidField === "phone" ? "booking-error" : kind === "new" ? "booking-phone-hint" : undefined} />
                     </label>
-                    {kind === "new" && <span id="booking-phone-hint" className="mt-1.5 block text-sm font-normal text-dental-slate">Enter a mobile number with country code if outside the clinic&apos;s region (e.g. +44 7700 900123, +353 87 123 4567, +61 412 345 678, or +1 416 555 0199).</span>}
+                    {kind === "new" && <span id="booking-phone-hint" className="mt-1.5 block text-sm font-normal text-dental-slate">Use a 10-digit Indian mobile number. +91 is accepted.</span>}
                   </div>
                   {kind === "new" && (
                     <div className="grid gap-4 min-[360px]:grid-cols-2">
@@ -296,7 +296,7 @@ export function PatientBooking({ clinic, code }: { clinic: PublicBookingClinic; 
                   {slotDetails?.times.length === 0 && <p role="status" className="rounded-xl bg-dental-mint-light p-4 text-sm text-dental-slate">There are no available times on this date. Choose another day or call the clinic.</p>}
                   {slotDetails && slotDetails.times.length > 0 && (
                     <fieldset className="min-w-0">
-                      <legend className="mb-2 text-sm font-bold">Available times</legend>
+                      <legend className="mb-2 text-sm font-bold">Available times <span className="font-normal text-dental-slate">(IST)</span></legend>
                       <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-4">
                         {slotDetails.times.map((slot) => (
                           <label key={slot} className="relative cursor-pointer">
@@ -323,7 +323,7 @@ export function PatientBooking({ clinic, code }: { clinic: PublicBookingClinic; 
                     ...(stage === "review" && identity ? [["Patient", identity.name]] : []),
                     ["Visit", confirmation?.visitType ?? slotDetails?.visitType],
                     ["Date", formatBookingDate(confirmation?.date ?? date)],
-                    ["Time", confirmation?.time ?? time],
+                    ["Time", (confirmation?.time ?? time) + " IST"],
                     ["Duration", (confirmation?.durationMinutes ?? slotDetails?.durationMinutes) + " minutes"],
                     ...(confirmation ? [["Booking reference", confirmation.reference]] : []),
                   ].map(([label, value]) => (

@@ -4,7 +4,6 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { PatientPicker } from "@/components/dashboard/PatientPicker";
 import { useClinic } from "@/context/ClinicContext";
-import { getClinicPaymentMethods, getCurrencyConfig, getDefaultPaymentMethod } from "@/lib/currency";
 import type { PaymentTransaction } from "@/lib/mockData";
 
 export interface RecordPaymentDefaults {
@@ -17,15 +16,13 @@ export function RecordPaymentDialog({ defaults, onClose }: {
   defaults: RecordPaymentDefaults;
   onClose: () => void;
 }) {
-  const { patients, payments, clinicProfile, recordPayment } = useClinic();
-  const currency = getCurrencyConfig(clinicProfile.currency);
-  const paymentMethods = getClinicPaymentMethods(clinicProfile.currency);
+  const { patients, payments, recordPayment } = useClinic();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [paymentForm, setPaymentForm] = useState(() => ({
     patientId: defaults.patientId,
     amount: defaults.amount === undefined ? "" : Number(defaults.amount.toFixed(2)).toString(),
-    paymentMethod: getDefaultPaymentMethod(clinicProfile.currency) as PaymentTransaction["paymentMethod"],
+    paymentMethod: "UPI" as PaymentTransaction["paymentMethod"],
     notes: defaults.notes ?? "",
   }));
   const [isSaving, setIsSaving] = useState(false);
@@ -102,7 +99,7 @@ export function RecordPaymentDialog({ defaults, onClose }: {
             />
 
             <div>
-              <label htmlFor={`${id}-amount`} className="mb-1 block font-semibold text-[#111C3A]">Amount Paid ({currency.symbol}) *</label>
+              <label htmlFor={`${id}-amount`} className="mb-1 block font-semibold text-[#111C3A]">Amount Paid (₹) *</label>
               <input
                 id={`${id}-amount`}
                 type="number"
@@ -117,14 +114,14 @@ export function RecordPaymentDialog({ defaults, onClose }: {
 
             <div role="group" aria-labelledby={`${id}-method`}>
               <span id={`${id}-method`} className="mb-1 block font-semibold text-[#111C3A]">Payment Method *</span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                {paymentMethods.map((method) => (
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["UPI", "Cash", "Card"] as const).map((method) => (
                   <button
                     key={method}
                     type="button"
                     aria-pressed={paymentForm.paymentMethod === method}
                     onClick={() => setPaymentForm({ ...paymentForm, paymentMethod: method })}
-                    className={`rounded-xl border py-2 px-2 text-xs font-semibold transition-all ${
+                    className={`rounded-xl border py-2 text-xs font-semibold transition-all ${
                       paymentForm.paymentMethod === method
                         ? "border-[#0089A8] bg-[#0089A8] text-white"
                         : "border-[#E4E9F0] bg-[#FAFBFC] text-[#64748B] hover:bg-[#EDF7FA]"
@@ -141,7 +138,7 @@ export function RecordPaymentDialog({ defaults, onClose }: {
               <input
                 id={`${id}-notes`}
                 type="text"
-                placeholder={currency.supportsUpi ? "e.g. UPI Ref #49201, GPay" : "e.g. Card terminal ref #4920, Bank transfer"}
+                placeholder="e.g. UPI Ref #49201, GPay"
                 value={paymentForm.notes}
                 onChange={(event) => setPaymentForm({ ...paymentForm, notes: event.target.value })}
                 className="w-full rounded-xl border border-[#E4E9F0] bg-[#FAFBFC] p-2.5 outline-none"

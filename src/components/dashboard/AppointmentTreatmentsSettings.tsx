@@ -4,7 +4,6 @@ import { type FormEvent, useRef, useState } from "react";
 import { Calendar, Plus, Trash2 } from "lucide-react";
 import { useClinic } from "@/context/ClinicContext";
 import { getAppointmentTreatments } from "@/lib/appointmentTreatments";
-import { getCurrencyConfig } from "@/lib/currency";
 import { appointmentTreatmentsSchema } from "@/lib/validations/clinic";
 
 const inputClass = "w-full min-w-0 rounded-xl border border-[#E4E9F0] bg-white px-3 py-2 text-sm text-[#111C3A]";
@@ -12,7 +11,6 @@ const columns = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-cent
 
 export function AppointmentTreatmentsSettings() {
   const { clinicProfile, saveAppointmentTreatments } = useClinic();
-  const currency = getCurrencyConfig(clinicProfile.currency);
   const [rows, setRows] = useState(() => getAppointmentTreatments(clinicProfile.appointmentTreatments).map(
     ({ name, duration, charge }, id) => ({ id, name, duration: String(duration), charge: charge?.toString() ?? "" })
   ));
@@ -59,7 +57,7 @@ export function AppointmentTreatmentsSettings() {
       <form onSubmit={handleSubmit} aria-busy={saving}>
         <fieldset disabled={saving} className="min-w-0 space-y-2">
           <div className={`${columns} hidden text-xs font-semibold text-[#52627A] sm:grid`} aria-hidden="true">
-            <span>Treatment name</span><span>Minutes</span><span>Charge ({currency.symbol})</span>
+            <span>Treatment name</span><span>Minutes</span><span>Charge (₹)</span>
           </div>
           {rows.map((row, index) => (
             <div key={row.id} className={`${columns} border-b border-[#E4E9F0] pb-3 sm:border-0 sm:pb-0`}>
@@ -86,12 +84,12 @@ export function AppointmentTreatmentsSettings() {
                 />
               </div>
               <div className="col-span-2 col-start-2 row-start-2 sm:col-span-1 sm:col-start-3 sm:row-start-1">
-                <span className="mb-1 block text-xs text-[#52627A] sm:hidden" aria-hidden="true">Charge ({currency.symbol})</span>
+                <span className="mb-1 block text-xs text-[#52627A] sm:hidden" aria-hidden="true">Charge (₹)</span>
                 <input
                   type="number"
                   min={0}
                   step="0.01"
-                  aria-label={`Treatment ${index + 1} default charge in ${currency.code}`}
+                  aria-label={`Treatment ${index + 1} default charge in rupees`}
                   placeholder="Optional"
                   value={row.charge}
                   onChange={(event) => updateRow(row.id, "charge", event.target.value)}

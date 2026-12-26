@@ -89,7 +89,7 @@ export default function AdminLayout({
             <div className="w-8 h-8 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
               <Image
                 src="/logo.png"
-                alt="Reline Dental Logo"
+                alt="Dentally Logo"
                 width={32}
                 height={32}
                 className="w-full h-full object-contain"
@@ -99,7 +99,7 @@ export default function AdminLayout({
             <div className="flex flex-col">
               <div className="flex items-baseline">
                 <span className="font-bold text-xl tracking-tight text-[#111C3A] font-sans">
-                  Reline Dental
+                  Dentally
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0089A8] ml-1" />
               </div>

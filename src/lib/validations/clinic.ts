@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { treatmentKey } from "@/lib/appointmentTreatments";
-import { PAYMENT_METHOD_OPTIONS, SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { isBookingMobile } from "@/lib/patientSearch";
 import { maxVisitNoteLength } from "@/lib/visitNotes";
 
@@ -137,7 +136,7 @@ export const paymentSchema = z.object({
   date: z.string().min(8, "Date required"),
   time: z.string().optional().default("12:00 PM"),
   amount: z.number().min(0.01, "Payment amount must be greater than 0"),
-  paymentMethod: z.enum(PAYMENT_METHOD_OPTIONS).optional().default("Card"),
+  paymentMethod: z.enum(["UPI", "Cash", "Card"]).optional().default("UPI"),
   notes: z.string().optional().default(""),
   receiptNo: z.string().min(1, "Receipt number required"),
   isRefund: z.boolean().optional().default(false),
@@ -151,7 +150,6 @@ export const clinicProfileSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email().optional().or(z.literal("")),
   address: z.string().optional(),
-  currency: z.enum(SUPPORTED_CURRENCIES).optional(),
   upiId: z.string().optional(),
   slotDuration: z.number().int().min(5).max(120).optional(),
   workingHoursStart: z.string().optional(),

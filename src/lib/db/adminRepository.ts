@@ -9,7 +9,6 @@ import McpLogModel from "./models/McpLog";
 import { seedSampleDataForDoctor } from "./repository";
 import { isClinicConfigured } from "@/lib/clinicOnboarding";
 import { getAppointmentTreatments, type AppointmentTreatment } from "@/lib/appointmentTreatments";
-import { normalizeCurrency, type ClinicCurrency, type ClinicPaymentMethod } from "@/lib/currency";
 
 export interface AdminClinicSummary {
   id: string;
@@ -18,7 +17,6 @@ export interface AdminClinicSummary {
   dentistName: string;
   phone: string;
   address: string;
-  currency: ClinicCurrency;
   upiId: string;
   status: "active" | "suspended";
   isActive: boolean;
@@ -61,11 +59,9 @@ export interface AdminClinicDetail {
     outstandingBalance: number;
     totalRefunds: number;
     paymentsByMethod: {
-      Card: number;
-      "Bank Transfer": number;
-      Cash: number;
-      Insurance: number;
       UPI: number;
+      Cash: number;
+      Card: number;
     };
     mcpCallsToday: number;
     mcpCallsTotal: number;
@@ -100,7 +96,7 @@ export interface AdminClinicDetail {
     date: string;
     time: string;
     amount: number;
-    paymentMethod: ClinicPaymentMethod;
+    paymentMethod: "UPI" | "Cash" | "Card";
     receiptNo: string;
     isRefund: boolean;
   }>;
@@ -162,11 +158,10 @@ function mapProfileToClinicSummary(
   return {
     id: String(p._id ?? p.dentistEmail),
     dentistEmail: p.dentistEmail,
-    clinicName: p.name || "Reline Dental Clinic",
+    clinicName: p.name || "Dentally Clinic",
     dentistName: p.dentistName || "Doctor",
     phone: p.phone || "",
     address: p.address || "",
-    currency: normalizeCurrency(p.currency),
     upiId: p.upiId || "",
     status,
     isActive: !isSuspended,
@@ -507,13 +502,7 @@ export async function getAdminClinicDetail(
   const totalBilled = feeAgg[0]?.totalBilled || 0;
   let totalCollected = 0;
   let totalRefunds = 0;
-  const paymentsByMethod = {
-    Card: 0,
-    "Bank Transfer": 0,
-    Cash: 0,
-    Insurance: 0,
-    UPI: 0,
-  };
+  const paymentsByMethod = { UPI: 0, Cash: 0, Card: 0 };
 
   for (const row of paymentAgg) {
     if (row._id.isRefund) {
@@ -521,8 +510,8 @@ export async function getAdminClinicDetail(
     } else {
       totalCollected += row.total;
       const method = row._id.method;
-      if (method in paymentsByMethod) {
-        paymentsByMethod[method as keyof typeof paymentsByMethod] += row.total;
+      if (method === "UPI" || method === "Cash" || method === "Card") {
+        paymentsByMethod[method] += row.total;
       }
     }
   }
@@ -612,7 +601,7 @@ export async function getAdminClinicDetail(
       date: pay.date,
       time: pay.time,
       amount: pay.amount,
-      paymentMethod: pay.paymentMethod || "Card",
+      paymentMethod: pay.paymentMethod || "UPI",
       receiptNo: pay.receiptNo,
       isRefund: Boolean(pay.isRefund),
     })),

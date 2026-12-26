@@ -14,7 +14,7 @@ import {
   CreditCard,
   FileText,
   Plus,
-  Banknote,
+  IndianRupee,
   Share2,
   Receipt,
   User,
@@ -34,8 +34,7 @@ import {
 } from "@/lib/mockData";
 import { RecordPaymentDialog, type RecordPaymentDefaults } from "@/components/dashboard/RecordPaymentDialog";
 import { AppointmentBookingConfirmation, BookAppointmentDialog } from "@/components/dashboard/BookAppointmentDialog";
-import { calculateFinancialSummary } from "@/lib/financials";
-import { formatMoney, formatWhatsAppRecipient, getCurrencyConfig } from "@/lib/currency";
+import { calculateFinancialSummary, formatINR } from "@/lib/financials";
 import { useClinic } from "@/context/ClinicContext";
 import { getAppointmentTreatments } from "@/lib/appointmentTreatments";
 import { FeeProcedurePicker } from "@/components/dashboard/FeeProcedurePicker";
@@ -249,11 +248,9 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
   };
 
   // WhatsApp helpers
-  const currencyConfig = getCurrencyConfig(clinicProfile.currency);
-  const money = (amount: number) => formatMoney(amount, clinicProfile.currency);
-
   const getWhatsAppReminderUrl = () => {
-    const fullPhone = formatWhatsAppRecipient(patient.phone, clinicProfile.currency);
+    const cleanPhone = patient.phone.replace(/[^0-9]/g, "").replace(/^0+/, "");
+    const fullPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const text = upcomingAppt
       ? `Hello ${patient.name}, this is a gentle reminder for your dental appointment on ${upcomingAppt.date} at ${upcomingAppt.time} for ${upcomingAppt.procedure} with ${clinicProfile.dentistName} at ${clinicProfile.name}.`
       : `Hello ${patient.name}, this is from ${clinicProfile.name}. Please let us know if you would like to schedule your routine dental checkup. Regards, ${clinicProfile.dentistName}.`;
@@ -261,17 +258,19 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
   };
 
   const getWhatsAppBillUrl = () => {
-    const fullPhone = formatWhatsAppRecipient(patient.phone, clinicProfile.currency);
+    const cleanPhone = patient.phone.replace(/[^0-9]/g, "").replace(/^0+/, "");
+    const fullPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const balanceText = outstandingBalance > 0
-      ? `Balance Due: ${money(outstandingBalance)}`
+      ? `Balance Due: ₹${outstandingBalance.toLocaleString()}`
       : advanceCredit > 0
-        ? `Advance Credit Balance: ${money(advanceCredit)}`
-        : `Balance Due: ${money(0)} (Settled)`;
-    const text = `Hello ${patient.name}, thank you for visiting ${clinicProfile.name}.\n\nTotal Billed: ${money(totalBilled)}\nTotal Paid: ${money(totalPaid)}\n${balanceText}.\n\nFeel free to reach out to us at ${clinicProfile.phone}.`;
+        ? `Advance Credit Balance: ₹${advanceCredit.toLocaleString()}`
+        : "Balance Due: ₹0 (Settled)";
+    const text = `Hello ${patient.name}, thank you for visiting ${clinicProfile.name}.\n\nTotal Billed: ₹${totalBilled.toLocaleString()}\nTotal Paid: ₹${totalPaid.toLocaleString()}\n${balanceText}.\n\nFeel free to reach out to us at ${clinicProfile.phone}.`;
     return `https://wa.me/${fullPhone}?text=${encodeURIComponent(text)}`;
   };
 
   const medicalAlerts = patient.medicalAlerts.filter((alert) => alert.trim() && alert.trim().toLowerCase() !== "none");
+  const money = (amount: number) => formatINR(amount);
   const tabs = [
     { id: "overview", label: "Overview", icon: User },
     { id: "financials", label: "Billing", icon: CreditCard },
@@ -347,7 +346,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[#111C3A] hover:bg-[#EDF7FA] transition-colors text-left font-medium"
                   >
-                    <Banknote size={14} className="text-[#0089A8] shrink-0" />
+                    <IndianRupee size={14} className="text-[#0089A8] shrink-0" />
                     <span>Record Payment</span>
                   </button>
 
@@ -522,7 +521,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                 <div className="p-4 rounded-2xl bg-white border border-[#E4E9F0] shadow-card-subtle text-xs space-y-1">
                   <span className="text-[#64748B] font-mono text-[11px] uppercase">Total Billed</span>
                   <div className="text-xl font-bold font-mono text-[#111C3A]">
-                    {money(totalBilled)}
+                    ₹{totalBilled.toLocaleString()}
                   </div>
                   <span className="text-[10px] text-[#8291A7] font-mono">
                     {patientFees.length} procedure invoice(s)
@@ -532,7 +531,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                 <div className="p-4 rounded-2xl bg-[#EDF7FA]/60 border border-[#D4EDF3] shadow-card-subtle text-xs space-y-1">
                   <span className="text-[#0089A8] font-mono text-[11px] uppercase">Total Paid</span>
                   <div className="text-xl font-bold font-mono text-[#0089A8]">
-                    {money(totalPaid)}
+                    ₹{totalPaid.toLocaleString()}
                   </div>
                   <span className="text-[10px] text-[#00738E] font-mono">
                     {patientPayments.length} payment transaction(s)
@@ -568,7 +567,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                           : "text-[#0089A8]"
                     }`}
                   >
-                    {advanceCredit > 0 ? `+${money(advanceCredit)}` : money(outstandingBalance)}
+                    {advanceCredit > 0 ? `+₹${advanceCredit.toLocaleString()}` : `₹${outstandingBalance.toLocaleString()}`}
                   </div>
                   {advanceCredit > 0 && (
                     <span className="text-[10px] text-emerald-700 font-medium block pt-0.5">
@@ -600,7 +599,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                     }}
                     className="px-4 py-2 rounded-xl bg-[#0089A8] hover:bg-[#00738E] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
                   >
-                    <Banknote className="w-4 h-4" />
+                    <IndianRupee className="w-4 h-4" />
                     Record Payment
                   </button>
 
@@ -648,7 +647,6 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                       <FeeProcedurePicker
                         treatments={feeTreatments}
                         value={feeProcedure}
-                        currency={clinicProfile.currency}
                         onChange={(procedure, suggestedAmount) => {
                           setFeeProcedure(procedure);
                           setFeeAmount(suggestedAmount);
@@ -671,7 +669,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
 
                     <div>
                       <label htmlFor="patient-profile-gross-fee" className="text-[11px] font-mono text-[#64748B] block mb-1">
-                        Gross Fee ({currencyConfig.symbol}) *
+                        Gross Fee (₹) *
                       </label>
                       <input id="patient-profile-gross-fee"
                         type="number"
@@ -680,14 +678,14 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                         step="0.01"
                         value={feeAmount}
                         onChange={(e) => setFeeAmount(e.target.value)}
-                        placeholder="e.g. 250"
+                        placeholder="e.g. 5000"
                         className="w-full p-2.5 rounded-xl border border-[#E4E9F0] text-xs font-mono outline-none focus:border-[#0089A8]"
                       />
                     </div>
 
                     <div>
                       <label htmlFor="patient-profile-discount" className="text-[11px] font-mono text-[#64748B] block mb-1">
-                        Discount ({currencyConfig.symbol})
+                        Discount (₹)
                       </label>
                       <input id="patient-profile-discount"
                         type="number"
@@ -748,7 +746,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                             </div>
                             <div className="flex items-center gap-2">
                               <div className="text-right">
-                                <div className="font-mono font-bold text-[#111C3A]">{money(f.netAmount)}</div>
+                                <div className="font-mono font-bold text-[#111C3A]">₹{f.netAmount.toLocaleString()}</div>
                                 <span
                                   className={`inline-block text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold ${
                                     status === "paid"
@@ -759,7 +757,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                                   }`}
                                 >
                                   {status === "partial" && settlement
-                                    ? `Partial (${money(settlement.allocatedAmount)} paid)`
+                                    ? `Partial (₹${settlement.allocatedAmount.toLocaleString()} paid)`
                                     : status}
                                 </span>
                               </div>
@@ -806,7 +804,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="text-right">
-                              <div className="font-mono font-bold text-emerald-700">+{money(p.amount)}</div>
+                              <div className="font-mono font-bold text-emerald-700">+₹{p.amount.toLocaleString()}</div>
                               <span className="text-[10px] text-[#8291A7] font-mono">Verified</span>
                             </div>
                             <button
@@ -1111,7 +1109,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
               </div>
               <div className="pt-2 border-t border-[#E4E9F0] flex justify-between text-sm">
                 <span className="font-bold text-[#111C3A]">Amount Received:</span>
-                <strong className="text-emerald-700 font-bold">{money(selectedReceipt.amount)}</strong>
+                <strong className="text-emerald-700 font-bold">₹{selectedReceipt.amount.toLocaleString()}</strong>
               </div>
             </div>
 
@@ -1153,11 +1151,11 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
             <div className="flex items-start justify-between pb-3 border-b border-[#E4E9F0]">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#0089A8] font-bold">
-                  {currencyConfig.supportsUpi ? "Official Treatment Tax Invoice · SAC 999312" : "Official Treatment Invoice"}
+                  Official Treatment Tax Invoice &middot; SAC 999312
                 </span>
                 <h3 className="font-bold text-lg text-[#111C3A] mt-0.5">{clinicProfile.name}</h3>
                 <p className="text-[11px] text-[#64748B]">
-                  Dr. {clinicProfile.dentistName} ({clinicProfile.qualification}){clinicProfile.regNo && <> &middot; Reg: {clinicProfile.regNo}</>}
+                  Dr. {clinicProfile.dentistName} ({clinicProfile.qualification}) &middot; Reg: {clinicProfile.regNo}
                 </p>
                 <p className="text-[10px] font-mono text-[#8291A7] mt-0.5">
                   {clinicProfile.address} &middot; Phone: {clinicProfile.phone}
@@ -1185,14 +1183,12 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                 <span className="text-[#8291A7] font-mono text-[10px] block">INVOICE NO & DATE</span>
                 <strong className="text-[#111C3A] font-mono text-xs">INV-{selectedInvoice._id.slice(-6).toUpperCase()}</strong>
                 <p className="text-[#64748B] text-[11px] font-mono mt-0.5">Date: {selectedInvoice.date}</p>
-                <p className="text-[#0089A8] text-[10px] font-mono uppercase font-bold">
-                  {currencyConfig.supportsUpi ? "SAC: 999312 (Dental)" : "Dental Healthcare"}
-                </p>
+                <p className="text-[#0089A8] text-[10px] font-mono uppercase font-bold">SAC: 999312 (Dental)</p>
               </div>
             </div>
 
             {/* Treatment Breakdown Table */}
-            <TreatmentBreakdown invoice={selectedInvoice} currency={clinicProfile.currency} />
+            <TreatmentBreakdown invoice={selectedInvoice} />
 
             {/* Settlement summary */}
             {(() => {
@@ -1211,12 +1207,12 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
                           : "bg-rose-100 text-rose-800"
                       }`}
                     >
-                      {isPaid ? "Fully Settled" : settlement?.status === "partial" ? `Partial (${money(settlement.allocatedAmount)} paid)` : "Unpaid / Balance Due"}
+                      {isPaid ? "Fully Settled" : settlement?.status === "partial" ? `Partial (₹${settlement.allocatedAmount.toLocaleString()} paid)` : "Unpaid / Balance Due"}
                     </span>
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] text-[#64748B] block">Total Payable:</span>
-                    <span className="text-base font-bold font-mono text-[#111C3A]">{money(selectedInvoice.netAmount)}</span>
+                    <span className="text-base font-bold font-mono text-[#111C3A]">₹{selectedInvoice.netAmount.toLocaleString()}</span>
                   </div>
                 </div>
               );
@@ -1225,7 +1221,7 @@ export const PatientDetails: React.FC<PatientDetailsProps> = ({
             {/* Doctor Signature Block for Print */}
             <div className="pt-6 hidden print:flex items-end justify-between border-t border-slate-300 mt-6">
               <div className="text-[9px] text-slate-500 font-mono">
-                {currencyConfig.supportsUpi ? "Tax Exempted under Healthcare Services (SAC 999312) · For Insurance Reimbursement" : "Dental Healthcare Invoice · For Patient & Insurance Records"}
+                Tax Exempted under Healthcare Services (SAC 999312) &middot; For Insurance Reimbursement
               </div>
               <div className="text-right">
                 <div className="w-36 border-b border-slate-700 mb-1"></div>

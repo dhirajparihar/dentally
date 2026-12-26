@@ -9,12 +9,9 @@ import { McpWorkflowStep } from "@/components/landing/McpWorkflowStep";
 import { Footer } from "@/components/landing/Footer";
 
 export const metadata: Metadata = {
-  title: "Reline Dental | AI Dental Practice Management & ChatGPT MCP",
+  title: "Dentally | Dental Practice Management",
   description:
-    "Manage patient records, AI clinical notes, online booking, and multi-currency payments in one workspace for dental practices in the UK, Ireland, Australia, and Canada.",
-  alternates: {
-    canonical: "https://dentally.reline.me",
-  },
+    "Manage patient records, appointments, and payments in one workspace for independent dental practices. Connect Dentally to ChatGPT for everyday clinic lookups.",
 };
 
 export default function LandingPage() {
@@ -29,12 +26,12 @@ export default function LandingPage() {
         <section aria-labelledby="landing-title" className="border-b border-dental-limestone bg-[#f8faf7]">
           <div className="landing-container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-14 lg:pb-20 lg:pt-[4.5rem]">
             <div>
-              <p className="landing-label">AI Dental Practice Management</p>
+              <p className="landing-label">Dental practice management</p>
               <h1 id="landing-title" className="mt-5 text-balance text-[clamp(2.75rem,5.5vw,5rem)] font-bold leading-[1.04] tracking-[-0.055em]">
                 A clearer day <span className="text-viridian-700">at the clinic.</span>
               </h1>
               <p className="mt-6 max-w-[30rem] text-pretty text-base leading-7 text-dental-slate sm:text-lg sm:leading-8">
-                Patient records, AI clinical notes, online booking, and multi-currency billing in one workspace—connected directly to ChatGPT via MCP.
+                Manage patient records, appointments, and payments in one workspace built for independent dental practices.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/dashboard" className="landing-action landing-action-primary">

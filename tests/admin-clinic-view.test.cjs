@@ -21,8 +21,7 @@ function load(file, dependencies = {}) {
 }
 
 const adminAuth = load("lib/adminAuth.ts");
-const currency = load("lib/currency.ts");
-const onboarding = load("lib/clinicOnboarding.ts", { "@/lib/currency": currency });
+const onboarding = load("lib/clinicOnboarding.ts");
 const treatments = load("lib/appointmentTreatments.ts");
 
 function chainQuery(result) {
@@ -191,7 +190,6 @@ function createRepoFixture() {
     "./repository": { seedSampleDataForDoctor: async () => ({}) },
     "@/lib/clinicOnboarding": onboarding,
     "@/lib/appointmentTreatments": treatments,
-    "@/lib/currency": currency,
   });
 
   let currentSession = { user: { email: "admin@example.test", role: "superadmin", isSuperAdmin: true } };
